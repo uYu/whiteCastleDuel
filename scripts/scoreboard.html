@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>姬路城对决 · AI 对战监控</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#252f3c;background:#f5f3ed;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1080px,94%);margin:auto;padding:22px 0 60px}header,.row,article,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}h1,h2,p{margin:0}h1{font-size:21px;letter-spacing:1px}h2{font-size:17px}small,.meta{font-size:13px;color:#636b73}.status{color:#14745e;font-weight:600}.status:before{content:"";display:inline-block;width:8px;height:8px;background:currentColor;border-radius:50%;margin-right:6px}
+.hero{margin-top:15px;background:#202e40;border-radius:15px;color:#fff;padding:18px 26px}.hero .row{justify-content:center;gap:5%}.hero small{color:#d1d7de}.name{flex:1;text-align:center}.name b{font-size:21px;display:block}.a{color:#b13420}.b{color:#23599a}.hero .a{color:#ff9e78}.hero .b{color:#90c8ff}.big{font-weight:710;font-size:clamp(38px,5vw,62px);line-height:1.1;text-align:center;min-width:1.7em}
+.score{display:flex;align-items:center;justify-content:center;gap:10px}.center{text-align:center}.bar{font-size:13px;margin-top:14px;color:#ced5e0}.track{height:5px;background:#465366;border-radius:5px;overflow:hidden;margin-top:8px}.track div{height:100%;background:#eac288;transition:width .4s}
+.title{margin:20px 0 9px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+article{background:white;border:1px solid #e5e1d9;border-radius:11px;padding:12px 16px;min-width:0}article .score{min-width:132px;font-size:25px;font-weight:700;line-height:1.2}article .score b{width:44px;text-align:center}article .score i{color:#a1a3a6;font-size:17px;font-style:normal}article .stage{min-width:110px;text-align:right}article .track{background:#ecebe7;height:4px;margin-top:4px}article .track div{background:#ae8450}
+details{background:white;border-bottom:1px solid #ede9e1;padding:10px 14px}summary{cursor:pointer}summary span{display:inline-block;min-width:24%}.line{padding-top:8px;overflow:auto;white-space:nowrap}table{border-collapse:collapse;text-align:center;width:100%;font-size:13px}td,th{padding:4px 7px}th{background:#eeeae0}td{border-bottom:1px solid #eee}button{border:1px solid #ccc6bc;background:#fff;border-radius:7px;padding:5px 12px;color:#26364c;cursor:pointer}#message{color:#af321f}
+@media(max-width:840px){.grid{grid-template-columns:1fr}.hero{padding:14px}.name b{font-size:16px}.hero .row{gap:1%}.score{gap:4px}article{padding:10px}.title{flex-wrap:wrap}article .stage{min-width:90px}article .score{min-width:100px}summary span{min-width:20%;font-size:13px}h1{font-size:17px}.bar{flex-wrap:wrap}}
+</style></head><body>
+<main>
+<header><h1>姬路城对决　<span class="meta">AI 对战监控</span></h1><div id="state" class="status">正在连接</div></header>
+<section class="hero">
+<div class="row">
+<div class="name"><b class="a">限时组</b><small id="budget"></small></div>
+<div class="score"><div class="big a" id="w">0</div><div class="center"><small>胜场</small><br><span id="draw">0 平</span></div><div class="big b" id="l">0</div></div>
+<div class="name"><b class="b">对照组</b><small id="reference">默认搜索预算</small></div>
+</div>
+<div class="bar"><span id="progress"></span><span id="rate"></span><span id="avg"></span><span id="elapsed"></span></div>
+<div class="track"><div id="fill" style="width:0"></div></div>
+</section>
+<div id="message"></div>
+<div class="row title"><h2 id="liveTitle">对局中</h2><small>左侧为限时组　·　右侧为对照组　·　按当前局面计分</small></div>
+<div class="grid" id="current"></div>
+<div class="row title"><h2>完赛记录</h2><small>点击任意一局查看全部 24 手比分</small></div>
+<div id="finished"></div>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+const label=i=>i===0?'限时组':i===1?'对照组':'平局'
+const shown=new Set()
+let closed=false,last=Date.now()
+function updateBoard(data){
+  last=data.updated
+  const g=data.finished,n=g.length,live=data.live.filter(Boolean)
+  const w=g.filter(x=>x.winner===0).length, l=g.filter(x=>x.winner===1).length
+  closed=!!(data.done||data.error)
+  el('state').textContent=(data.done?'已完赛':data.error?'已中断':'直播中')+'　'+new Date(data.updated).toLocaleTimeString('zh-CN',{hour12:false})
+  el('message').textContent=data.error||''
+  el('w').textContent=w
+  el('l').textContent=l
+  el('draw').textContent=(n-w-l)+' 平'
+  const method=data.distinctReview?'v0.8 候选去重':data.winRate==='sigmoid'?'v0.6 平滑胜率复核':data.winRate?'v0.6 胜率复核':data.wideReplies==='adaptive'?'自适应复核':data.wideReplies?'复核前 '+data.wideReplies+' 手加宽':data.method
+  el('budget').textContent=(method?method+' · ':'')+'每次规划 '+data.timeMs/1000+' 秒'
+  if(data.method) el('reference').textContent=data.opponentMs
+    ? (data.challenge||data.historyHeuristic||data.openingMultiPV||data.mlmc||data.treeMs||data.winRate||data.distinctReview||data.reviewVariant?'v0.6 分差复核':data.method)+' · 每次规划 '+data.opponentMs/1000+' 秒' : 'v0.6 · 默认搜索预算'
+  el('progress').textContent='完赛 '+n+' / '+data.total
+  el('rate').textContent='限时组 胜率 '+(n?(100*w/n).toFixed(1)+'%':'—')
+  el('avg').textContent='场均 '+(n?[0,1].map(i=>(g.reduce((a,x)=>a+x.points[i],0)/n).toFixed(2)).join(' ∶ '):'—')
+  const seconds=Math.floor((data.updated-data.since)/1000)
+  el('elapsed').textContent='用时 '+Math.floor(seconds/60)+'分'+seconds%60+'秒'
+  el('fill').style.width=100*n/data.total+'%'
+  el('liveTitle').textContent=closed?'全部对局已结束':'对局中 · '+live.length+' 桌'
+  el('current').innerHTML=live.map(x=>{
+    const turn=x.turn||0
+    return '<article><div><strong>第 '+(x.table+1)+' 桌</strong><br><small>'+x.seed+' · '+label(x.first)+' 先</small></div>'+
+    '<div class="score"><b class="a">'+x.points[0]+'</b><i>∶</i><b class="b">'+x.points[1]+'</b></div>'+
+    '<div class="stage"><strong>'+(turn<12?'去程':'归程')+' '+(turn+1)+'/24</strong><br><small>'+(x.who==null?'准备中':label(x.who)+' 思考中')+'</small><div class="track"><div style="width:'+turn/24*100+'%"></div></div></div></article>'
+  }).join('')
+  for(const x of g){
+    if(shown.has(x.index))continue
+    shown.add(x.index)
+    const d=document.createElement('details')
+    const row=(name,values)=>'<tr><th>'+name+'</th>'+values.map(z=>'<td>'+z+'</td>').join('')+'</tr>'
+    d.innerHTML='<summary><span>种子 '+x.seed+'</span><span>'+label(x.first)+' 先手</span><span><b class="a">'+x.points[0]+'</b> ∶ <b class="b">'+x.points[1]+'</b></span><b>'+(x.winner<0?'平局':label(x.winner)+' 胜')+'</b>'+(x.points[0]===x.points[1]?'　'+x.by:'')+'</summary><div class="line"><table>'+row('手数',x.history.map((_,i)=>i))+row('限时组',x.history.map(z=>z[0]))+row('对照组',x.history.map(z=>z[1]))+'</table></div>'
+    el('finished').prepend(d)
+  }
+}
+/*SNAPSHOT*/
+function refresh(){
+ if(closed)return
+ if(Date.now()-last>5000)el('state').textContent='等待数据更新'
+ const script=document.createElement('script')
+ script.onload=script.onerror=()=>{script.remove();if(!closed)setTimeout(refresh,500)}
+ script.src='./match.js?t='+Date.now()
+ document.head.append(script)
+}
+refresh()
+</script></body></html>

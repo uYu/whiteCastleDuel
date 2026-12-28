@@ -1,0 +1,1765 @@
+{
+  "game": "The White Castle Duel (español)",
+  "saveDate": "11/19/2026 5:29:08 PM",
+  "workshopId": "3839471603",
+  "sources": {
+    "steam": "https://steamcommunity.com/sharedfiles/filedetails/?id=3839471603",
+    "rules": "https://boardgamegeek.com/filepage/306207/rulebook-in-english",
+    "text": "https://cunlema.cn/rules/439936_438936_the-white-castle-duel.html",
+    "promo": "https://boardgamegeek.com/boardgame/466423/the-white-castle-duel-promo-1",
+    "promoPhoto": "https://tarsasjatekok.com/tarsasjatek/a-feher-varkastely-parbaj-2025/kiegeszito/the-white-castle-duel-promo-1-2025"
+  },
+  "labels": {
+    "coin": "钱币",
+    "seal": "大名印",
+    "mixed": "钱币或大名印",
+    "any": "任选资源",
+    "food": "粮食",
+    "iron": "铁",
+    "pearl": "珍珠母",
+    "points": "即时分",
+    "swap": "换位标记",
+    "flag": "旗帜",
+    "katana": "武士刀",
+    "kabuto": "头盔",
+    "blue": "蓝鹤",
+    "white": "白鹤",
+    "endPoints": "终局分",
+    "coral": "珊瑚红",
+    "black": "黑",
+    "ivory": "白",
+    "origami": "折纸",
+    "weapon": "武器",
+    "lantern": "灯笼",
+    "start": "初始资源",
+    "activation": "行动",
+    "location": "地点",
+    "garden": "庭园",
+    "basic": "基础训练场",
+    "elite": "精英训练场",
+    "climb": "晋升",
+    "common": "普通商品",
+    "luxury": "贵重商品"
+  },
+  "descriptions": {
+    "well": "取 1 次水井奖励",
+    "well2": "取 2 次水井奖励，可重复",
+    "take": "拿 1 张灯笼牌",
+    "combo": "拿 1 张灯笼牌，再激活同色灯笼",
+    "up": "升级 1 张影响力牌",
+    "up2": "最多升级 2 张影响力牌",
+    "trainLess": "训练少付 1 铁",
+    "gardenLess": "庭园少付 1 粮食",
+    "courtLess": "晋升少付 1 珍珠母",
+    "tradeLess": "贸易少付 1 资源",
+    "trade": "执行贸易",
+    "garden": "执行庭园行动",
+    "train": "执行训练行动",
+    "court": "执行晋升行动",
+    "light": "激活任选 1 色灯笼",
+    "blackLight": "激活黑灯笼",
+    "redLight": "激活珊瑚红灯笼",
+    "whiteLight": "激活白灯笼",
+    "buy": "任选一摞，按牌价购买顶牌并执行",
+    "free": "任选一摞，免费拿顶牌并执行",
+    "empty": "无奖励"
+  },
+  "notes": [
+    "整理编号仅用于查询，GUID 和 CardID 来自指定版本的 TTS 存档。图集行列从 1 开始，按从左到右、从上到下读取。",
+    "对象里的数值为数量。any 仅指粮食、铁、珍珠母，可混合。mixed 指钱币和大名印，可混合。",
+    "price 是购牌费。scrollCost 仅在执行卷轴时另付。scroll 中的效果按序处理。upgraded 是翻面后才计入的图标。",
+    "initial 为开局所得，income 为每次激活对应灯笼时增加的收益。",
+    "chooseOne 表示二选一。庭园与晋升按 TTS 同一 GUID 配对，实体印刷配对未另核。",
+    "edition 为 promo1 的两块金扇商品可排除。endPoints 仅在终局计分。"
+  ],
+  "setup": [
+    "36 张影响力牌混洗，分三摞，每摞 12 张。",
+    "15 张灯笼牌翻开 3 张，拿走后立即补。",
+    "初始资源牌翻开 3 张，后手先选，获得资源后翻至灯笼面。",
+    "行动与地点各用全部 6 块，分别随机摆放。",
+    "基础和精英训练场各随机选 1 块。",
+    "庭园从 8 块中选 6 块，石面和植面各 3 块。",
+    "晋升从 6 块中选 4 块，每侧各放浅、深面各 1 块。",
+    "商品按档次分摞，基础版各 3 块。"
+  ],
+  "cards": [
+    {
+      "id": "C800",
+      "kind": "origami",
+      "ttsCardId": 800,
+      "guid": "6b61ca",
+      "sheetRow": 1,
+      "sheetColumn": 1,
+      "price": {
+        "seal": 1
+      },
+      "scrollCost": {
+        "any": 1
+      },
+      "scroll": [
+        {
+          "coin": 3
+        }
+      ],
+      "upgraded": {
+        "blue": 1
+      }
+    },
+    {
+      "id": "C801",
+      "kind": "origami",
+      "ttsCardId": 801,
+      "guid": "3e3321",
+      "sheetRow": 1,
+      "sheetColumn": 2,
+      "price": {
+        "seal": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        "well",
+        "take"
+      ],
+      "upgraded": {
+        "blue": 1
+      }
+    },
+    {
+      "id": "C802",
+      "kind": "origami",
+      "ttsCardId": 802,
+      "guid": "2051df",
+      "sheetRow": 1,
+      "sheetColumn": 3,
+      "price": {
+        "seal": 2
+      },
+      "scrollCost": {
+        "coin": 1
+      },
+      "scroll": [
+        {
+          "any": 3
+        }
+      ],
+      "upgraded": {
+        "blue": 2
+      }
+    },
+    {
+      "id": "C803",
+      "kind": "origami",
+      "ttsCardId": 803,
+      "guid": "7d6c43",
+      "sheetRow": 1,
+      "sheetColumn": 4,
+      "price": {
+        "seal": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "coin": 5
+        }
+      ],
+      "upgraded": {
+        "blue": 1
+      }
+    },
+    {
+      "id": "C804",
+      "kind": "origami",
+      "ttsCardId": 804,
+      "guid": "994d26",
+      "sheetRow": 2,
+      "sheetColumn": 1,
+      "price": {
+        "seal": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "swap": 1
+        }
+      ],
+      "upgraded": {
+        "blue": 1
+      }
+    },
+    {
+      "id": "C805",
+      "kind": "origami",
+      "ttsCardId": 805,
+      "guid": "16702d",
+      "sheetRow": 2,
+      "sheetColumn": 2,
+      "price": {
+        "seal": 1
+      },
+      "scrollCost": {
+        "coin": 1
+      },
+      "scroll": [
+        "up"
+      ],
+      "upgraded": {
+        "blue": 1
+      }
+    },
+    {
+      "id": "C806",
+      "kind": "origami",
+      "ttsCardId": 806,
+      "guid": "61c10b",
+      "sheetRow": 2,
+      "sheetColumn": 3,
+      "price": {
+        "seal": 2
+      },
+      "scrollCost": {
+        "coin": 1
+      },
+      "scroll": [
+        "trainLess"
+      ],
+      "upgraded": {
+        "blue": 2
+      }
+    },
+    {
+      "id": "C807",
+      "kind": "origami",
+      "ttsCardId": 807,
+      "guid": "b71ec6",
+      "sheetRow": 2,
+      "sheetColumn": 4,
+      "price": {
+        "seal": 3
+      },
+      "scrollCost": {},
+      "scroll": [
+        "up"
+      ],
+      "upgraded": {
+        "blue": 2
+      }
+    },
+    {
+      "id": "C808",
+      "kind": "origami",
+      "ttsCardId": 808,
+      "guid": "ff5179",
+      "sheetRow": 3,
+      "sheetColumn": 1,
+      "price": {
+        "seal": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "pearl": 2
+        }
+      ],
+      "upgraded": {
+        "blue": 1
+      }
+    },
+    {
+      "id": "C809",
+      "kind": "origami",
+      "ttsCardId": 809,
+      "guid": "3fd053",
+      "sheetRow": 3,
+      "sheetColumn": 2,
+      "price": {
+        "seal": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "points": 2
+        },
+        "take"
+      ],
+      "upgraded": {
+        "blue": 2
+      }
+    },
+    {
+      "id": "C810",
+      "kind": "origami",
+      "ttsCardId": 810,
+      "guid": "9c3a18",
+      "sheetRow": 3,
+      "sheetColumn": 3,
+      "price": {
+        "seal": 2
+      },
+      "scrollCost": {
+        "coin": 1
+      },
+      "scroll": [
+        "courtLess"
+      ],
+      "upgraded": {
+        "blue": 2
+      }
+    },
+    {
+      "id": "C811",
+      "kind": "origami",
+      "ttsCardId": 811,
+      "guid": "da2621",
+      "sheetRow": 3,
+      "sheetColumn": 4,
+      "price": {
+        "seal": 3
+      },
+      "scrollCost": {},
+      "scroll": [
+        "combo"
+      ],
+      "upgraded": {
+        "blue": 2
+      }
+    },
+    {
+      "id": "C900",
+      "kind": "flag",
+      "ttsCardId": 900,
+      "guid": "247327",
+      "sheetRow": 1,
+      "sheetColumn": 1,
+      "price": {
+        "coin": 1
+      },
+      "scrollCost": {
+        "any": 1
+      },
+      "scroll": [
+        {
+          "points": 3
+        }
+      ],
+      "upgraded": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "C901",
+      "kind": "flag",
+      "ttsCardId": 901,
+      "guid": "54a0a8",
+      "sheetRow": 1,
+      "sheetColumn": 2,
+      "price": {
+        "coin": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "seal": 2
+        }
+      ],
+      "upgraded": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "C902",
+      "kind": "flag",
+      "ttsCardId": 902,
+      "guid": "6311b8",
+      "sheetRow": 1,
+      "sheetColumn": 3,
+      "price": {
+        "coin": 2
+      },
+      "scrollCost": {
+        "seal": 1
+      },
+      "scroll": [
+        "gardenLess"
+      ],
+      "upgraded": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "C903",
+      "kind": "flag",
+      "ttsCardId": 903,
+      "guid": "d444a0",
+      "sheetRow": 1,
+      "sheetColumn": 4,
+      "price": {
+        "coin": 3
+      },
+      "scrollCost": {},
+      "scroll": [
+        "up"
+      ],
+      "upgraded": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "C904",
+      "kind": "flag",
+      "ttsCardId": 904,
+      "guid": "8b278d",
+      "sheetRow": 2,
+      "sheetColumn": 1,
+      "price": {
+        "coin": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "iron": 2
+        }
+      ],
+      "upgraded": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "C905",
+      "kind": "flag",
+      "ttsCardId": 905,
+      "guid": "a838e5",
+      "sheetRow": 2,
+      "sheetColumn": 2,
+      "price": {
+        "coin": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        "trade"
+      ],
+      "upgraded": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "C906",
+      "kind": "flag",
+      "ttsCardId": 906,
+      "guid": "07a404",
+      "sheetRow": 2,
+      "sheetColumn": 3,
+      "price": {
+        "coin": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        "well2"
+      ],
+      "upgraded": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "C907",
+      "kind": "flag",
+      "ttsCardId": 907,
+      "guid": "fc5066",
+      "sheetRow": 2,
+      "sheetColumn": 4,
+      "price": {
+        "coin": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        "take"
+      ],
+      "upgraded": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "C908",
+      "kind": "flag",
+      "ttsCardId": 908,
+      "guid": "8e091f",
+      "sheetRow": 3,
+      "sheetColumn": 1,
+      "price": {
+        "coin": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "any": 1,
+          "mixed": 1
+        }
+      ],
+      "upgraded": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "C909",
+      "kind": "flag",
+      "ttsCardId": 909,
+      "guid": "8ef8fa",
+      "sheetRow": 3,
+      "sheetColumn": 2,
+      "price": {
+        "coin": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        "light"
+      ],
+      "upgraded": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "C910",
+      "kind": "flag",
+      "ttsCardId": 910,
+      "guid": "46e94e",
+      "sheetRow": 3,
+      "sheetColumn": 3,
+      "price": {
+        "coin": 3
+      },
+      "scrollCost": {},
+      "scroll": [
+        "combo"
+      ],
+      "upgraded": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "C911",
+      "kind": "flag",
+      "ttsCardId": 911,
+      "guid": "b00cb5",
+      "sheetRow": 3,
+      "sheetColumn": 4,
+      "price": {
+        "coin": 2
+      },
+      "scrollCost": {
+        "seal": 1
+      },
+      "scroll": [
+        "trainLess"
+      ],
+      "upgraded": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "C1000",
+      "kind": "weapon",
+      "ttsCardId": 1000,
+      "guid": "688d5f",
+      "sheetRow": 1,
+      "sheetColumn": 1,
+      "price": {
+        "mixed": 2
+      },
+      "scrollCost": {
+        "seal": 1
+      },
+      "scroll": [
+        "courtLess"
+      ],
+      "upgraded": {
+        "katana": 2
+      }
+    },
+    {
+      "id": "C1001",
+      "kind": "weapon",
+      "ttsCardId": 1001,
+      "guid": "c837bf",
+      "sheetRow": 1,
+      "sheetColumn": 2,
+      "price": {
+        "mixed": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "food": 2
+        }
+      ],
+      "upgraded": {
+        "katana": 1
+      }
+    },
+    {
+      "id": "C1002",
+      "kind": "weapon",
+      "ttsCardId": 1002,
+      "guid": "b510d2",
+      "sheetRow": 1,
+      "sheetColumn": 3,
+      "price": {
+        "mixed": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "any": 1,
+          "mixed": 1
+        }
+      ],
+      "upgraded": {
+        "katana": 1
+      }
+    },
+    {
+      "id": "C1003",
+      "kind": "weapon",
+      "ttsCardId": 1003,
+      "guid": "01bd93",
+      "sheetRow": 1,
+      "sheetColumn": 4,
+      "price": {
+        "mixed": 3
+      },
+      "scrollCost": {},
+      "scroll": [
+        "up"
+      ],
+      "upgraded": {
+        "katana": 1,
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "C1004",
+      "kind": "weapon",
+      "ttsCardId": 1004,
+      "guid": "2cc7cf",
+      "sheetRow": 2,
+      "sheetColumn": 1,
+      "price": {
+        "mixed": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        "garden"
+      ],
+      "upgraded": {
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "C1005",
+      "kind": "weapon",
+      "ttsCardId": 1005,
+      "guid": "7bb8b2",
+      "sheetRow": 2,
+      "sheetColumn": 2,
+      "price": {
+        "mixed": 3
+      },
+      "scrollCost": {},
+      "scroll": [
+        "combo"
+      ],
+      "upgraded": {
+        "katana": 1,
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "C1006",
+      "kind": "weapon",
+      "ttsCardId": 1006,
+      "guid": "752c93",
+      "sheetRow": 2,
+      "sheetColumn": 3,
+      "price": {
+        "mixed": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        "take"
+      ],
+      "upgraded": {
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "C1007",
+      "kind": "weapon",
+      "ttsCardId": 1007,
+      "guid": "0179dc",
+      "sheetRow": 2,
+      "sheetColumn": 4,
+      "price": {
+        "mixed": 2
+      },
+      "scrollCost": {
+        "seal": 1
+      },
+      "scroll": [
+        "tradeLess"
+      ],
+      "upgraded": {
+        "katana": 2
+      }
+    },
+    {
+      "id": "C1008",
+      "kind": "weapon",
+      "ttsCardId": 1008,
+      "guid": "ad1738",
+      "sheetRow": 3,
+      "sheetColumn": 1,
+      "price": {
+        "mixed": 1
+      },
+      "scrollCost": {
+        "any": 1
+      },
+      "scroll": [
+        {
+          "seal": 3
+        }
+      ],
+      "upgraded": {
+        "katana": 1
+      }
+    },
+    {
+      "id": "C1009",
+      "kind": "weapon",
+      "ttsCardId": 1009,
+      "guid": "7d12bf",
+      "sheetRow": 3,
+      "sheetColumn": 2,
+      "price": {
+        "mixed": 1
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "any": 2
+        }
+      ],
+      "upgraded": {
+        "katana": 1
+      }
+    },
+    {
+      "id": "C1010",
+      "kind": "weapon",
+      "ttsCardId": 1010,
+      "guid": "ccaa3e",
+      "sheetRow": 3,
+      "sheetColumn": 3,
+      "price": {
+        "mixed": 2
+      },
+      "scrollCost": {
+        "seal": 1
+      },
+      "scroll": [
+        "up2"
+      ],
+      "upgraded": {
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "C1011",
+      "kind": "weapon",
+      "ttsCardId": 1011,
+      "guid": "ad5475",
+      "sheetRow": 3,
+      "sheetColumn": 4,
+      "price": {
+        "mixed": 2
+      },
+      "scrollCost": {},
+      "scroll": [
+        {
+          "points": 2,
+          "swap": 1
+        }
+      ],
+      "upgraded": {
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "C600",
+      "kind": "lantern",
+      "ttsCardId": 600,
+      "guid": "bd571e",
+      "sheetRow": 1,
+      "sheetColumn": 1,
+      "color": "coral",
+      "income": {
+        "pearl": 1
+      }
+    },
+    {
+      "id": "C601",
+      "kind": "lantern",
+      "ttsCardId": 601,
+      "guid": "75e48c",
+      "sheetRow": 1,
+      "sheetColumn": 2,
+      "color": "coral",
+      "income": {
+        "iron": 1
+      }
+    },
+    {
+      "id": "C602",
+      "kind": "lantern",
+      "ttsCardId": 602,
+      "guid": "01486b",
+      "sheetRow": 1,
+      "sheetColumn": 3,
+      "color": "coral",
+      "income": {
+        "points": 1
+      }
+    },
+    {
+      "id": "C603",
+      "kind": "lantern",
+      "ttsCardId": 603,
+      "guid": "0ad274",
+      "sheetRow": 1,
+      "sheetColumn": 4,
+      "color": "coral",
+      "income": {
+        "coin": 1
+      }
+    },
+    {
+      "id": "C604",
+      "kind": "lantern",
+      "ttsCardId": 604,
+      "guid": "499715",
+      "sheetRow": 1,
+      "sheetColumn": 5,
+      "color": "coral",
+      "income": {
+        "seal": 1
+      }
+    },
+    {
+      "id": "C605",
+      "kind": "lantern",
+      "ttsCardId": 605,
+      "guid": "694dbc",
+      "sheetRow": 2,
+      "sheetColumn": 1,
+      "color": "black",
+      "income": {
+        "coin": 1
+      }
+    },
+    {
+      "id": "C606",
+      "kind": "lantern",
+      "ttsCardId": 606,
+      "guid": "28c7c1",
+      "sheetRow": 2,
+      "sheetColumn": 2,
+      "color": "black",
+      "income": {
+        "seal": 1
+      }
+    },
+    {
+      "id": "C607",
+      "kind": "lantern",
+      "ttsCardId": 607,
+      "guid": "ff4f84",
+      "sheetRow": 2,
+      "sheetColumn": 3,
+      "color": "black",
+      "income": {
+        "points": 1
+      }
+    },
+    {
+      "id": "C608",
+      "kind": "lantern",
+      "ttsCardId": 608,
+      "guid": "6f2d36",
+      "sheetRow": 2,
+      "sheetColumn": 4,
+      "color": "black",
+      "income": {
+        "pearl": 1
+      }
+    },
+    {
+      "id": "C609",
+      "kind": "lantern",
+      "ttsCardId": 609,
+      "guid": "43cde6",
+      "sheetRow": 2,
+      "sheetColumn": 5,
+      "color": "black",
+      "income": {
+        "food": 1
+      }
+    },
+    {
+      "id": "C610",
+      "kind": "lantern",
+      "ttsCardId": 610,
+      "guid": "591e22",
+      "sheetRow": 3,
+      "sheetColumn": 1,
+      "color": "ivory",
+      "income": {
+        "seal": 1
+      }
+    },
+    {
+      "id": "C611",
+      "kind": "lantern",
+      "ttsCardId": 611,
+      "guid": "a22602",
+      "sheetRow": 3,
+      "sheetColumn": 2,
+      "color": "ivory",
+      "income": {
+        "points": 1
+      }
+    },
+    {
+      "id": "C612",
+      "kind": "lantern",
+      "ttsCardId": 612,
+      "guid": "8778ec",
+      "sheetRow": 3,
+      "sheetColumn": 3,
+      "color": "ivory",
+      "income": {
+        "food": 1
+      }
+    },
+    {
+      "id": "C613",
+      "kind": "lantern",
+      "ttsCardId": 613,
+      "guid": "fa523f",
+      "sheetRow": 3,
+      "sheetColumn": 4,
+      "color": "ivory",
+      "income": {
+        "coin": 1
+      }
+    },
+    {
+      "id": "C614",
+      "kind": "lantern",
+      "ttsCardId": 614,
+      "guid": "d49406",
+      "sheetRow": 3,
+      "sheetColumn": 5,
+      "color": "ivory",
+      "income": {
+        "iron": 1
+      }
+    },
+    {
+      "id": "C200",
+      "kind": "start",
+      "ttsCardId": 200,
+      "guid": "e9fb1a",
+      "sheetRow": 1,
+      "sheetColumn": 1,
+      "color": "ivory",
+      "income": {
+        "coin": 1
+      },
+      "initial": {
+        "food": 2,
+        "coin": 1,
+        "seal": 2,
+        "points": 3
+      }
+    },
+    {
+      "id": "C201",
+      "kind": "start",
+      "ttsCardId": 201,
+      "guid": "bea01b",
+      "sheetRow": 1,
+      "sheetColumn": 2,
+      "color": "ivory",
+      "income": {
+        "seal": 1
+      },
+      "initial": {
+        "food": 1,
+        "iron": 1,
+        "coin": 2,
+        "swap": 1
+      }
+    },
+    {
+      "id": "C202",
+      "kind": "start",
+      "ttsCardId": 202,
+      "guid": "6a2864",
+      "sheetRow": 1,
+      "sheetColumn": 3,
+      "color": "black",
+      "income": {
+        "seal": 1
+      },
+      "initial": {
+        "food": 2,
+        "pearl": 1,
+        "coin": 3
+      }
+    },
+    {
+      "id": "C203",
+      "kind": "start",
+      "ttsCardId": 203,
+      "guid": "69edff",
+      "sheetRow": 1,
+      "sheetColumn": 4,
+      "color": "black",
+      "income": {
+        "coin": 1
+      },
+      "initial": {
+        "pearl": 2,
+        "seal": 3,
+        "swap": 1
+      }
+    },
+    {
+      "id": "C204",
+      "kind": "start",
+      "ttsCardId": 204,
+      "guid": "a78f48",
+      "sheetRow": 2,
+      "sheetColumn": 1,
+      "color": "coral",
+      "income": {
+        "seal": 1
+      },
+      "initial": {
+        "iron": 2,
+        "coin": 2,
+        "seal": 1,
+        "points": 3
+      }
+    },
+    {
+      "id": "C205",
+      "kind": "start",
+      "ttsCardId": 205,
+      "guid": "9e14e7",
+      "sheetRow": 2,
+      "sheetColumn": 2,
+      "color": "coral",
+      "income": {
+        "coin": 1
+      },
+      "initial": {
+        "iron": 1,
+        "pearl": 2,
+        "seal": 2
+      }
+    }
+  ],
+  "tiles": [
+    {
+      "id": "A01",
+      "guid": "7520a2",
+      "kind": "activation",
+      "edition": "base",
+      "action": "court"
+    },
+    {
+      "id": "A02",
+      "guid": "4f89de",
+      "kind": "activation",
+      "edition": "base",
+      "action": "up2"
+    },
+    {
+      "id": "A03",
+      "guid": "a0bd20",
+      "kind": "activation",
+      "edition": "base",
+      "action": "garden"
+    },
+    {
+      "id": "A04",
+      "guid": "8678fd",
+      "kind": "activation",
+      "edition": "base",
+      "action": "trade"
+    },
+    {
+      "id": "A05",
+      "guid": "e38900",
+      "kind": "activation",
+      "edition": "base",
+      "action": "train"
+    },
+    {
+      "id": "A06",
+      "guid": "d7e4a4",
+      "kind": "activation",
+      "edition": "base",
+      "action": "light"
+    },
+    {
+      "id": "L01",
+      "guid": "fbc711",
+      "kind": "location",
+      "edition": "base",
+      "color": "black"
+    },
+    {
+      "id": "L02",
+      "guid": "a94c62",
+      "kind": "location",
+      "edition": "base",
+      "color": "ivory"
+    },
+    {
+      "id": "L03",
+      "guid": "ef9773",
+      "kind": "location",
+      "edition": "base",
+      "color": "ivory"
+    },
+    {
+      "id": "L04",
+      "guid": "392ee8",
+      "kind": "location",
+      "edition": "base",
+      "color": "coral"
+    },
+    {
+      "id": "L05",
+      "guid": "bf31bb",
+      "kind": "location",
+      "edition": "base",
+      "color": "coral"
+    },
+    {
+      "id": "L06",
+      "guid": "eceef0",
+      "kind": "location",
+      "edition": "base",
+      "color": "black"
+    },
+    {
+      "id": "B01",
+      "guid": "d75f1a",
+      "kind": "basic",
+      "edition": "base",
+      "cost": {
+        "iron": 2
+      },
+      "capacity": 5,
+      "chooseOne": [
+        {
+          "seal": 2
+        },
+        {
+          "food": 2
+        }
+      ]
+    },
+    {
+      "id": "B02",
+      "guid": "dc97cc",
+      "kind": "basic",
+      "edition": "base",
+      "cost": {
+        "iron": 2
+      },
+      "capacity": 5,
+      "chooseOne": [
+        {
+          "mixed": 2
+        },
+        {
+          "swap": 1
+        }
+      ]
+    },
+    {
+      "id": "B03",
+      "guid": "df0bbb",
+      "kind": "basic",
+      "edition": "base",
+      "cost": {
+        "iron": 2
+      },
+      "capacity": 5,
+      "chooseOne": [
+        "take",
+        {
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "B04",
+      "guid": "7f224b",
+      "kind": "basic",
+      "edition": "base",
+      "cost": {
+        "iron": 2
+      },
+      "capacity": 5,
+      "chooseOne": [
+        {
+          "coin": 2
+        },
+        {
+          "pearl": 2
+        }
+      ]
+    },
+    {
+      "id": "E01",
+      "guid": "0a8e87",
+      "kind": "elite",
+      "edition": "base",
+      "cost": {
+        "iron": 5
+      },
+      "capacity": 3,
+      "chooseOne": [
+        "tradeLess",
+        "combo"
+      ]
+    },
+    {
+      "id": "E02",
+      "guid": "7da998",
+      "kind": "elite",
+      "edition": "base",
+      "cost": {
+        "iron": 5
+      },
+      "capacity": 3,
+      "chooseOne": [
+        "courtLess",
+        "up2"
+      ]
+    },
+    {
+      "id": "E03",
+      "guid": "0c4fa6",
+      "kind": "elite",
+      "edition": "base",
+      "cost": {
+        "iron": 5
+      },
+      "capacity": 3,
+      "chooseOne": [
+        "trainLess",
+        {
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "E04",
+      "guid": "aa29f4",
+      "kind": "elite",
+      "edition": "base",
+      "cost": {
+        "iron": 5
+      },
+      "capacity": 3,
+      "chooseOne": [
+        "gardenLess",
+        "free"
+      ]
+    },
+    {
+      "id": "G01",
+      "guid": "e4961b",
+      "kind": "garden",
+      "edition": "base",
+      "plant": "light",
+      "stone": {
+        "coin": 2
+      }
+    },
+    {
+      "id": "G02",
+      "guid": "6758fa",
+      "kind": "garden",
+      "edition": "base",
+      "plant": "up",
+      "stone": {
+        "mixed": 1
+      }
+    },
+    {
+      "id": "G03",
+      "guid": "cc3825",
+      "kind": "garden",
+      "edition": "base",
+      "plant": "blackLight",
+      "stone": {
+        "iron": 1
+      }
+    },
+    {
+      "id": "G04",
+      "guid": "4ef160",
+      "kind": "garden",
+      "edition": "base",
+      "plant": "redLight",
+      "stone": {
+        "any": 1
+      }
+    },
+    {
+      "id": "G05",
+      "guid": "823892",
+      "kind": "garden",
+      "edition": "base",
+      "plant": "whiteLight",
+      "stone": {
+        "pearl": 1
+      }
+    },
+    {
+      "id": "G06",
+      "guid": "011775",
+      "kind": "garden",
+      "edition": "base",
+      "plant": "buy",
+      "stone": "take"
+    },
+    {
+      "id": "G07",
+      "guid": "866b2b",
+      "kind": "garden",
+      "edition": "base",
+      "plant": {
+        "swap": 1
+      },
+      "stone": {
+        "seal": 2
+      }
+    },
+    {
+      "id": "G08",
+      "guid": "5e8dbc",
+      "kind": "garden",
+      "edition": "base",
+      "plant": {
+        "points": 3
+      },
+      "stone": {
+        "points": 1
+      }
+    },
+    {
+      "id": "S01",
+      "guid": "e82eba",
+      "kind": "climb",
+      "edition": "base",
+      "lower": [
+        {
+          "mixed": 2
+        },
+        "empty",
+        "take"
+      ],
+      "upper": [
+        "buy",
+        "empty",
+        "up"
+      ]
+    },
+    {
+      "id": "S02",
+      "guid": "901f1a",
+      "kind": "climb",
+      "edition": "base",
+      "lower": [
+        {
+          "seal": 2
+        },
+        "take",
+        "empty"
+      ],
+      "upper": [
+        {
+          "swap": 1
+        },
+        "whiteLight",
+        "empty"
+      ]
+    },
+    {
+      "id": "S03",
+      "guid": "76f7a4",
+      "kind": "climb",
+      "edition": "base",
+      "lower": [
+        {
+          "coin": 2
+        },
+        "empty",
+        {
+          "iron": 2
+        }
+      ],
+      "upper": [
+        {
+          "swap": 1
+        },
+        "empty",
+        {
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "guid": "582c92",
+      "kind": "climb",
+      "edition": "base",
+      "lower": [
+        {
+          "mixed": 2
+        },
+        {
+          "food": 2
+        },
+        "empty"
+      ],
+      "upper": [
+        {
+          "points": 2
+        },
+        "buy",
+        "empty"
+      ]
+    },
+    {
+      "id": "S05",
+      "guid": "193672",
+      "kind": "climb",
+      "edition": "base",
+      "lower": [
+        "take",
+        {
+          "iron": 2
+        },
+        "empty"
+      ],
+      "upper": [
+        "redLight",
+        {
+          "points": 2
+        },
+        "empty"
+      ]
+    },
+    {
+      "id": "S06",
+      "guid": "6f4a9d",
+      "kind": "climb",
+      "edition": "base",
+      "lower": [
+        {
+          "food": 2
+        },
+        "empty",
+        {
+          "coin": 2
+        }
+      ],
+      "upper": [
+        {
+          "swap": 1
+        },
+        "empty",
+        "blackLight"
+      ]
+    },
+    {
+      "id": "M01",
+      "guid": "ce7568",
+      "kind": "common",
+      "edition": "base",
+      "cost": {
+        "any": 2
+      },
+      "icons": {
+        "white": 1
+      }
+    },
+    {
+      "id": "M02",
+      "guid": "f42ea9",
+      "kind": "common",
+      "edition": "promo1",
+      "cost": {
+        "any": 2
+      },
+      "icons": {
+        "endPoints": 3
+      }
+    },
+    {
+      "id": "M03",
+      "guid": "66a9e0",
+      "kind": "common",
+      "edition": "base",
+      "cost": {
+        "any": 2
+      },
+      "icons": {
+        "katana": 1
+      }
+    },
+    {
+      "id": "M04",
+      "guid": "2deccc",
+      "kind": "common",
+      "edition": "base",
+      "cost": {
+        "any": 2
+      },
+      "icons": {
+        "flag": 2
+      }
+    },
+    {
+      "id": "X01",
+      "guid": "927a26",
+      "kind": "luxury",
+      "edition": "base",
+      "cost": {
+        "any": 5
+      },
+      "icons": {
+        "katana": 1,
+        "kabuto": 1
+      }
+    },
+    {
+      "id": "X02",
+      "guid": "21195f",
+      "kind": "luxury",
+      "edition": "promo1",
+      "cost": {
+        "any": 5
+      },
+      "icons": {
+        "endPoints": 7
+      }
+    },
+    {
+      "id": "X03",
+      "guid": "aa9f0b",
+      "kind": "luxury",
+      "edition": "base",
+      "cost": {
+        "any": 5
+      },
+      "icons": {
+        "flag": 3
+      }
+    },
+    {
+      "id": "X04",
+      "guid": "1922b2",
+      "kind": "luxury",
+      "edition": "base",
+      "cost": {
+        "any": 5
+      },
+      "icons": {
+        "white": 2
+      }
+    }
+  ],
+  "board": {
+    "mainGuid": "a865d3",
+    "domainGuids": [
+      "7485c7",
+      "a08910"
+    ],
+    "gardenColumns": [
+      {
+        "position": 1,
+        "face": "stone",
+        "food": 2,
+        "capacity": 2,
+        "icons": {
+          "flag": 1
+        }
+      },
+      {
+        "position": 2,
+        "face": "stone",
+        "food": 2,
+        "capacity": 2,
+        "icons": {
+          "katana": 1
+        }
+      },
+      {
+        "position": 3,
+        "face": "stone",
+        "food": 2,
+        "capacity": 2,
+        "icons": {
+          "white": 1
+        }
+      },
+      {
+        "position": 4,
+        "face": "plant",
+        "food": 5,
+        "capacity": 2,
+        "icons": {
+          "flag": 2
+        }
+      },
+      {
+        "position": 5,
+        "face": "plant",
+        "food": 5,
+        "capacity": 2,
+        "icons": {
+          "kabuto": 1
+        }
+      },
+      {
+        "position": 6,
+        "face": "plant",
+        "food": 5,
+        "capacity": 2,
+        "icons": {
+          "white": 1,
+          "blue": 1
+        }
+      }
+    ],
+    "lanternBase": {
+      "coral": {
+        "food": 1
+      },
+      "black": {
+        "iron": 1
+      },
+      "ivory": {
+        "pearl": 1
+      }
+    },
+    "climbing": {
+      "steps": [
+        {
+          "pearl": 2,
+          "move": 1
+        },
+        {
+          "pearl": 5,
+          "move": 2
+        }
+      ],
+      "flagMultiplierBySpace": [
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        3
+      ],
+      "summit": "up",
+      "order": "从城门 0 起。浅面 1 至 3，深面 4 至 6，各面按下、中、上排列。只拿落点奖励。"
+    },
+    "castleRowsTopDown": [
+      [
+        "activation",
+        "location",
+        "activation"
+      ],
+      [
+        "activation",
+        "location",
+        "deck",
+        "location",
+        "activation"
+      ],
+      [
+        "deck",
+        "location",
+        "activation",
+        "location",
+        "activation",
+        "location",
+        "deck"
+      ]
+    ],
+    "well": [
+      {
+        "any": 1
+      },
+      {
+        "coin": 1
+      },
+      {
+        "seal": 1
+      },
+      {
+        "swap": 1
+      },
+      {
+        "points": 1
+      }
+    ],
+    "limits": {
+      "eachResource": 7,
+      "coinAndSeal": 10,
+      "swap": 2,
+      "clanSealsPerPlayer": 8
+    },
+    "trade": [
+      {
+        "cost": {
+          "any": 1
+        },
+        "action": "buy"
+      },
+      {
+        "cost": {
+          "any": 2
+        },
+        "takeTop": "common"
+      },
+      {
+        "cost": {
+          "any": 5
+        },
+        "takeTop": "luxury"
+      }
+    ]
+  }
+}

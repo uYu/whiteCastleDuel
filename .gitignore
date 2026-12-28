@@ -1,0 +1,11 @@
+.rooms/
+node_modules/
+.DS_Store
+build/native/
+
+# Local matches, replays and benchmark output
+/run-*/
+/rank-run/
+*.jsonl
+games.json
+/scripts/native-cases.json

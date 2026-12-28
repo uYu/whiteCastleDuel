@@ -1,0 +1,20 @@
+{
+  "name": "himeji-duel",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node build.js && node --test tests/*.test.js",
+    "bench:ai": "node scripts/bench-ai.js",
+    "build:native": "node scripts/build-native.js",
+    "test:native": "npm run build:native && node --test tests/native*.mjs",
+    "bench:native": "npm run build:native && node scripts/bench-native.js",
+    "test:rooms": "node --test tests/rooms.js"
+  }
+}
