@@ -17,7 +17,7 @@ for (const f of readdirSync('web/art')) {
     ';base64,' +
     readFileSync('web/art/' + f).toString('base64')
 }
-const code = ['data', 'engine', 'bot', 'art', 'guidance', 'app']
+const code = ['data', 'engine', 'policy-weights', 'policy', 'bot', 'art', 'guidance', 'motion', 'opponent', 'summary', 'app']
   .map((m) =>
     read('web/' + m + '.js')
       .replace(/^import\s*\{[^}]+\}\s*from\s*['"][^'"]+['"];?/gm, '')

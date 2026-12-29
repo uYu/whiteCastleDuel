@@ -1,0 +1,10 @@
+**
+!package.json
+!server.js
+!web/
+!web/*.js
+!web/*.css
+!web/*.html
+!web/art/
+!web/art/*.jpg
+!web/art/*.png

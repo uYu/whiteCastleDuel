@@ -1,6 +1,7 @@
-import { db, names } from './engine.js'
+import { db, names, owners } from './engine.js'
 
 const lineIcons = {
+  menu: '<path d="M3 5h18M3 12h18M3 19h18"/>',
   table: '<path d="M3 4h18v15H3zM3 9h18M9 9v10M15 9v10"/>',
   room: '<circle cx="9" cy="8" r="3.4"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-15a3.5 3.5 0 0 1 0 6.5m2 2a5 5 0 0 1 4 5V20"/>',
   log: '<path d="M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM4 17h16M9 8h7M9 12h5"/>',
@@ -11,6 +12,9 @@ const lineIcons = {
   plus: '<path d="M12 4v16M4 12h16"/>',
   close: '<path d="M5 5l14 14M19 5 5 19"/>',
   arrow: '<path d="m9 5 7 7-7 7"/>',
+  forward: '<path d="M3 12h17m-7-7 7 7-7 7"/>',
+  well: '<path d="m2 8 10-6 10 6zM5 8v8M19 8v8M3 16h18v6H3zM3 19h18M12 8v5m-3-1h6l-1 4h-4z"/>',
+  lamp: '<path d="M9 5a3 3 0 0 1 6 0M7 5h10a9 9 0 0 1 0 13H7A9 9 0 0 1 7 5Zm-2 4h14M5 14h14m-7 4v4m-2 0h4"/>',
   back: '<path d="M9 5 3 11l6 6M4 11h10q7 0 7 8"/>',
   hint: '<path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"/>',
   zoom: '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
@@ -51,6 +55,22 @@ export function mon(i) {
     '<circle r="3.5"/></svg>'
   )
 }
+export function pawn(i) {
+  return `<i class="pawn ${i ? 'blue' : 'red'}">${mon(i)}</i>`
+}
+
+// The score view uses the very same slots as the board. Dim other players'
+// crests there so it's clear which warriors count towards this score.
+export function trainingTile(game, index, focusSeat) {
+  const slots = [[18.3, 79.4], [51, 79.4], [82.7, 79.4]]
+  if (!index) slots.unshift([33.9, 49], [67.4, 49])
+  return tileArt(game.yards[index]) + owners(game, 'training', index).map((seat, i) => {
+    const [x, y] = slots[i]
+    const dim = focusSeat != null && focusSeat !== seat
+    return `<span class="placed${dim ? ' otherSeat' : ''}" style="left:${x - 10}%;top:${y - 13.35}%;width:20%;height:26.7%">${pawn(seat)}</span>`
+  }).join('')
+}
+
 const goodsArt = {
   food: '<path d="M4 18q-1-5 4-6 0-4 5-4 3-6 8-3 5-3 8 4 6 0 6 7" fill="#fff7dc"/><path d="M8 14l2-2m3 0 2 2m2-6 2 2m4 2 2-2m2 4 2-1" stroke="#b19869"/><path d="M2 17h36q-2 12-13 14v4H15v-4Q4 29 2 17" fill="#e1a33c"/><path d="M5 21h30m-25 6h20" stroke="#a26b28"/>',
   iron: '<path fill="#405665" d="M2 9h34v8h-5q-11 8 2 13v4H8v-4q13-6 2-13-8-1-8-8Z"/><path fill="#93a2a2" d="M2 9h34l-4-4H9zm6 21h25l-6-3H15z"/><path d="M11 13h22" stroke="#a8bec2"/>',
@@ -182,6 +202,8 @@ export function cardArt(id, back = false) {
     c.sheetRow - 1,
   )
 }
+
+export const lanternFace = { coral: 'L04', black: 'L01', ivory: 'L02' }
 
 export function tileArt(id, other = false) {
   const k = db[id].kind

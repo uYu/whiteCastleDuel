@@ -1,0 +1,28 @@
+services:
+  game:
+    container_name: himeji-duel
+    image: ${GAME_IMAGE:-himeji-duel:local}
+    build:
+      context: ${GAME_CONTEXT:-.}
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-alpine}
+    ports:
+      - "127.0.0.1:${GAME_PORT:-8213}:8080"
+    environment:
+      ROOM_CREATES_PER_MINUTE: "${ROOM_CREATES_PER_MINUTE:-12}"
+    volumes:
+      - ./.rooms:/app/.rooms
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 64
+    cpus: 1.5
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"

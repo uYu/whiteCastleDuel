@@ -1,4 +1,7 @@
 import { data } from './data.js'
+import { summaryView, scoreHint } from './summary.js'
+import { prepareMotion, showRoute, stopMotion } from './motion.js'
+import { opponentPace, opponentStep } from './opponent.js'
 import {
   db,
   colors,
@@ -10,6 +13,8 @@ import {
   stacks,
   effects,
   spec,
+  rewardText,
+  amountText,
   shortCard,
   scrollText,
   refName,
@@ -29,25 +34,20 @@ import {
   play,
   replay,
 } from './engine.js'
-import { plan, revealed, searchVersions, reviewVariants } from './bot.js'
-import { actionSummary, decision, lampReward, priceText, shortfall, sideOptions } from './guidance.js'
-import { ui, brand, mon, icon, tokens, lantern, cardArt, tileArt, photo, gradients } from './art.js'
+import { plan, gameDifficulties } from './bot.js'
+import { activeAction, actionSummary, canUndoLastMove, choiceDetails, decision, lampReward, priceText, shortfall, sideOptions } from './guidance.js'
+import { ui, brand, mon, pawn, trainingTile, icon, tokens, lantern, lanternFace, cardArt, tileArt, photo, gradients } from './art.js'
 
 const $ = (q) => document.querySelector(q),
   dialog = $('dialog'),
   app = $('#app')
 const gameKey = 'himeji.duel.1.',
   hasServer = location.protocol.startsWith('http')
-const levels = ['', '轻松', '标准', '高手'],
-  clans = ['樱', '竹'],
+const clans = ['樱', '竹'],
   colorsTitle = { coral: '红灯', black: '黑灯', ivory: '白灯' }
 const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
 const makeConfig = () => ({ mode: 'bot', level: 2, first: 1, promo: false, seed: randomSeed() })
-const searchLabel = c => c.reviewVariant ? reviewVariants[c.reviewVariant] :
-  c.distinctReview ? 'v0.8 候选去重' : searchVersions[c.version ?? 3].split(' · ')[0] +
-  (c.winRate === 'sigmoid' ? ' 平滑胜率复核' : c.winRate ? ' 胜率复核' :
-    c.wideReplies === 'adaptive' ? ' 自适应复核' : c.wideReplies ? ' 加宽复核' : c.reviewRounds ? ' 复核' : '')
-const difficulty = c => levels[c.level] + (c.level === 3 ? ' ' + searchLabel(c) : '')
+const difficulty = ({ level }) => gameDifficulties[level].label
 function read(k, def) {
   try {
     return JSON.parse(localStorage.getItem(gameKey + k)) ?? def
@@ -72,6 +72,7 @@ let local = read('local', null),
   netLock = false,
   onlineError = false
 let panelMode = '',
+  reviewId = '',
   selected = '',
   targetSpot = -1,
   dragging = '',
@@ -83,6 +84,7 @@ let panelMode = '',
   toastTimer,
   replayTimer,
   rendered = null
+let rival = null, paused = false, fastTurn = false, clearRoute, roomFrames = []
 const esc = (x) =>
   String(x).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const tip = (t) => `data-tip="${esc(t)}"`
@@ -114,10 +116,6 @@ const baseMoves = () => choices(game)
 const moveBtn = (m, html, cls = '', props = '') =>
   cmd('go|' + m.id, html || m.title, 'move ' + cls + (m.id === hint ? ' suggested' : ''), props)
 const iconBtn = (k, ico, label, cls = '') => cmd(k, ui(ico), cls, `aria-label="${label}" ${tip(label)}`)
-function costLine(cost) {
-  const price = priceText(cost)
-  return price ? '<span class="cost">付 ' + price + '</span>' : ''
-}
 function namedGains(gains) {
   return Object.entries(gains)
     .filter(([, n]) => n)
@@ -126,9 +124,7 @@ function namedGains(gains) {
         '<span class="namedGain"><span aria-hidden="true">' +
         icon(k, 19) +
         '</span>' +
-        names[k] +
-        ' +' +
-        n +
+        amountText(k, n) +
         '</span>',
     )
     .join('')
@@ -143,12 +139,12 @@ function rewardDetail(p, color) {
   )
 }
 const descriptions = {
-  court: '花 2 或 5 珍珠母前进 1 或 2 格，只得落点奖励。首次晋升时选择路线。',
-  train: '花 2 或 5 铁放置家徽，从该训练场的两项奖励中选择一项。',
-  garden: '花 2 或 5 粮食放置家徽，获得该列奖励与终局图标。每列最多两枚。',
-  trade: '花 1 资源再按牌价购牌，或花 2 / 5 资源换普通 / 贵重商品。',
-  light: '任选一种颜色，领取其基础收益与全部同色灯笼牌的奖励。',
-  up2: '翻面至多两张自己的影响力牌，使牌背图标参与计分。',
+  court: '支付 2 份珍珠母前进 1 格，或支付 5 份前进 2 格。只领取落点的奖励，首次晋升时选定路线。',
+  train: '每训练 1 名武士，就在相应训练场放 1 枚家徽，并选择一项奖励。基础训练花 2 块铁，每把武士刀和每顶头盔各加 1 分。精英训练花 5 块铁，每顶头盔加 2 分。',
+  garden: '左边三列各需 2 份粮食，右边三列各需 5 份。放置家徽后立即领奖，该列的图标在终局计分。',
+  trade: '用 2 份资源换普通商品，或用 5 份换贵重商品。也可以按牌价多付 1 份资源，购买一张影响力牌。',
+  light: '选择一种颜色，领取基础奖励和所有同色灯笼牌的奖励。',
+  up2: '最多翻转两张影响力牌。只有翻到背面的图标才计入总分。',
 }
 function toast(text) {
   clearTimeout(toastTimer)
@@ -158,12 +154,18 @@ function toast(text) {
 }
 function clearLamp() {
   panelMode = ''
+  reviewId = ''
   dragging = ''
   selected = ''
   targetSpot = -1
   hint = ''
 }
 function resetInput() {
+  clearTimeout(aiTimer)
+  clearRoute?.()
+  rival = null
+  roomFrames = []
+  paused = fastTurn = false
   rendered = null
   clearLamp()
   swapMode = false
@@ -190,7 +192,7 @@ function advance(id) {
   if (online) return sendMove(id)
   const was = game
   game = play(game, id)
-  if (planned.length > 1 && revealed(was, game)) planned = []
+  if (planned.length > 1 && game.log.at(-1).revealed) planned = []
   moves.push(id)
   save('local', local)
   clearLamp()
@@ -205,39 +207,86 @@ function advance(id) {
   }
   draw()
 }
+function canUndo() {
+  return !online && !watch && canUndoLastMove(game, local)
+}
+function undoBlockReason() {
+  if (!mine() || online) return ''
+  if (game.log.at(-1)?.revealed) return '刚翻出了新的牌或商品，不能撤销这一步。'
+  return '本回合还没有可以撤销的操作。'
+}
 function undo() {
-  if (online || watch || !moves.length) return
-  let n = moves.length - 1
-  if (config.mode === 'bot') while (n >= 0 && game.log[n].p === 1) n--
-  if (n < 0) {
-    toast('还没有可以撤回的操作')
+  if (!canUndo()) {
+    const reason = undoBlockReason()
+    if (reason) toast(reason)
     return
   }
-  moves.splice(n)
+  moves.pop()
   setupLocal()
   draw()
 }
+// Saved boards may contain old experimental budgets. Only the difficulty
+// selects the search used for play and hints on the current table.
+function tablePlan(level) {
+  return plan(game, level, config.mode === 'bot' ? gameDifficulties[config.level].search : undefined)
+}
+const playbackSpeed = () => fastTurn ? 60 : pref.speed
 function automate() {
   clearTimeout(aiTimer)
-  if (!isBot() || dialog.open) return
-  aiTimer = setTimeout(() => {
-    if (!isBot() || dialog.open) return
-    if (!planned.length || !baseMoves().some((m) => m.id === planned[0])) planned = plan(game, config.level, config)
-    const id = planned.shift()
-    if (!id) return
-    advance(id)
-  }, pref.speed)
+  clearRoute?.()
+  if (dialog.open || (!isBot() && !roomFrames.length)) return
+  if (rival && !rival.record && pref.motion && playbackSpeed() !== 60)
+    clearRoute = showRoute(app, rival, paused)
+  if (paused) return
+  // Leave the resolved action on screen before planning the next one.
+  const pace = opponentPace(playbackSpeed(), rival, rival?.record)
+  const wait = online ? Math.round(pace * 0.65) : pace
+  aiTimer = setTimeout(playOpponent, wait)
 }
-function head() {
-  const tabs = [
+function playOpponent() {
+  if (dialog.open || paused || (!isBot() && !roomFrames.length)) return
+  const ms = baseMoves()
+  if (!online && !ms.some((m) => m.id === planned[0])) planned = tablePlan(config.level)
+  const id = online ? roomFrames[0].id : planned[0]
+  if (!id) return
+  const choice = ms.find((m) => m.id === id)
+  if (playbackSpeed() !== 60 && id !== 'end' && choice && (!rival || rival.record)) {
+    rival = opponentStep(game, choice)
+    draw()
+    return
+  }
+  if (id === 'end' || playbackSpeed() === 60) rival = null
+  if (online) loadRoom(roomFrames.shift().room)
+  else advance(planned.shift())
+}
+function tableTabs() {
+  return [
     ['table', 'table', '对局棋桌'],
+    ...(!online || online.ready ? [['summary', 'trophy', '得分总览']] : []),
     ['online', 'room', '双人联机'],
     ['log', 'log', '行动记录'],
     ['history', 'history', '历史对局'],
     ['help', 'book', '规则手册'],
   ]
+}
+function tableMenu() {
+  const items = [
+    ...tableTabs(),
+    ['atlas', 'cards', '全部牌面'],
+    ['zoom', 'zoom', '放大棋盘'],
+    ['settings', 'settings', '操作设置'],
+    ['new', 'plus', '新对局'],
+  ]
+  modal('棋桌菜单', '<div class="tableLinks">' + items.map(([key, image, name]) =>
+    cmd(key, ui(image, 18) + name, key === 'new' ? 'primary' : 'secondary')
+  ).join('') + '</div>')
+}
+function head() {
+  const tabs = tableTabs()
   $('header').innerHTML =
-    `<div class="topbar"> <div class="logo">${brand}<strong>姬路城</strong><b>对<br>决</b></div>${game && (!online || online.ready) ? roundInfo() : ''}<nav>${tabs.map(([key, ic, name]) => cmd(key, ui(ic) + '<span>' + name + '</span>', key === (online ? 'online' : watch ? 'history' : 'table') ? 'active' : '', `aria-label="${name}"`)).join('')}${game && (!online || online.ready) ? iconBtn('atlas', 'cards', '查看全部牌面', 'boardTool') + iconBtn('zoom', 'zoom', '切换棋盘缩放', 'boardTool') : ''}</nav><div class="toptools">${iconBtn('settings', 'settings', '操作设置', 'gear')}${cmd('new', ui('plus', 19) + '新对局', 'primary')}</div></div>`
+    `<div class="topbar"> <div class="logo">${brand}<strong>姬路城</strong><b>对<br>决</b></div>${game && (!online || online.ready) ? roundInfo() : ''}<nav>${tabs.map(([key, ic, name]) => cmd(key, ui(ic) + '<span>' + name + '</span>', key === (online ? 'online' : watch ? 'history' : 'table') ? 'active' : '', `aria-label="${name}"`)).join('')}${game && (!online || online.ready) ? iconBtn('atlas', 'cards', '查看全部牌面', 'boardTool') + iconBtn('zoom', 'zoom', '切换棋盘缩放', 'boardTool') : ''}</nav>
+      ${cmd('tableMenu', ui('menu', 18) + '菜单', 'tableMenu', 'aria-haspopup="dialog"')}
+      <div class="toptools">${iconBtn('settings', 'settings', '操作设置', 'gear')}${cmd('new', ui('plus', 19) + '新对局', 'primary')}</div></div>`
 }
 function roundInfo() {
   const start = game.phase === 'start',
@@ -248,32 +297,56 @@ function roundInfo() {
 const tileInfo = (i) => {
   const id = game.actions[i],
     a = db[id].action
-  return names[a] + ' · ' + id + '\n' + descriptions[a]
+  return names[a] + '\n' + descriptions[a]
 }
 function spotInfo(i) {
   const c = top(game, i),
     stack = game.spots[i]
-  if (game.turn >= 12 && !stack.length) return positionLabel(i) + ' · 已收空'
+  if (game.turn >= 12 && !stack.length) return places[i] + '的灯笼已全部收回'
+  const color = colorsTitle[c]
+  const stackInfo = stack.length
+    ? '从下到上依次是' + stack.map((x) => colorsTitle[x]).join('、')
+    : '底色为' + names[c] + '色'
+  const actions = sides[i].map((r) => refName(game, r))
   return (
-    positionLabel(i) +
-    ' · ' +
-    (stack.length ? '自下而上 ' + stack.map((x) => names[x]).join('、') : '空位 · ' + names[c] + '底') +
-    '\n' +
-    sides[i].map((r) => refName(game, r)).join(' ＋ ') +
+    places[i] +
+    '，' +
+    stackInfo +
     '\n点亮' +
-    names[c] +
-    '灯可得 ' +
-    spec(income(actor(game), c))
+    color +
+    '可获得 ' +
+    spec(income(actor(game), c)) +
+    '\n左侧为' +
+    actions[0] +
+    '，右侧为' +
+    actions[1]
   )
 }
-const cardInfo = (id) =>
-  shortCard(id) +
-  ' · ' +
-  spec(db[id].price) +
-  '\n卷轴　' +
-  scrollText(id) +
-  '\n升级　' +
-  spec(db[id].upgraded)
+function cardNotes(id) {
+  const { price, upgraded } = db[id]
+  return [
+    ['买牌', price.mixed > 1 ? '支付 ' + price.mixed + ' 枚钱币或大名印，可以混用' : '支付 ' + spec(price)],
+    ['可选卷轴', scrollText(id)],
+    ['升级后', '计分时算作 ' + spec(upgraded)],
+  ]
+}
+function cardInfo(id) {
+  return [shortCard(id), ...cardNotes(id).map((row) => row.join('　'))].join('\n')
+}
+function cardTooltip(id, status, reason) {
+  const title = status ? status + ' · ' + shortCard(id) : shortCard(id)
+  const warning = reason ? '<div>' + esc(reason) + '</div>' : ''
+  return (
+    warning +
+    '<div class="cardNote"><strong>' +
+    esc(title) +
+    '</strong>' +
+    cardNotes(id)
+      .map(([label, value]) => '<b>' + label + '</b><span>' + esc(value) + '</span>')
+      .join('') +
+    '</div>'
+  )
+}
 // Match the SVG coordinate system in both the regular and zoomed views.
 const frame =
   (W, H) =>
@@ -289,9 +362,6 @@ const locations = [
   [715, 532],
   [918, 532],
 ]
-const directions = ['最上方', '中排左边', '中排右边', '底排左边', '底排中间', '底排右边']
-const positionLabel = (i) => places[i] + '，' + directions[i]
-const spotNumber = (i) => '<span class="spotNumber" aria-hidden="true">' + (i + 1) + '</span>'
 const actionCells = [
   [615, 181],
   [818, 185],
@@ -306,7 +376,22 @@ const deckCells = [
   [1086, 533],
 ]
 const gardenX = [1432, 1506, 1579, 1711, 1784, 1857]
-const lanternFace = { coral: 'L04', black: 'L01', ivory: 'L02' }
+
+// Use the map's own coordinates so these short arcs stay on the castle when
+// the map splits. Aim at the near top corner of a deck, clear of its count.
+function lampLinks(i, refs) {
+  if (!refs.length) return ''
+  const [x, y] = locations[i]
+  const paths = refs.map((ref) => {
+    const deck = ref[0] === 'd'
+    const [cx, cy] = (deck ? deckCells : actionCells)[ref[1]]
+    const dir = Math.sign(cx - x)
+    const endX = cx - dir * (deck ? 68 : 8)
+    const endY = cy - (deck ? 74 : 49)
+    return `M${x + dir * 23} ${y - 45} Q${x + dir * 54} ${endY - 61} ${endX} ${endY} m${-dir * 19} -4 l${dir * 19} 4 l${-dir * 1} -19`
+  }).join(' ')
+  return `<svg class="lampLinks" viewBox="0 0 1900 649" aria-hidden="true"><path d="${paths}"/><path d="${paths}"/></svg>`
+}
 function spot(i, ms) {
   const stack = game.spots[i],
     c = top(game, i)
@@ -320,7 +405,7 @@ function spot(i, ms) {
       : '')
   return cmd(
     'spot|' + i,
-    art + (phase(game) === 'move' || game.spot === i ? spotNumber(i) : ''),
+    art + (legal ? lantern(c) : ''),
     'spot ' +
       (legal ? 'legal ' : '') +
       (game.spot === i || targetSpot === i ? 'chosen ' : '') +
@@ -328,11 +413,11 @@ function spot(i, ms) {
     boardBox(...locations[i], 73) +
       ' ' +
       tip(spotInfo(i)) +
-      ` aria-label="${positionLabel(i)}，${game.turn >= 12 && !stack.length ? '已收空' : colorsTitle[c]}"` +
-      (legal && game.turn < 12 && !selected ? ` aria-pressed="${targetSpot === i}"` : ''),
+      ` aria-label="${places[i]}，${game.turn >= 12 && !stack.length ? '已收空' : colorsTitle[c]}"` +
+      (legal && !selected ? ` aria-pressed="${targetSpot === i}"` : ''),
   )
 }
-function fieldRef(r, ms, adjacent) {
+function fieldRef(r, ms, adjacent, active) {
   const i = +r[1],
     deck = r[0] === 'd',
     id = deck ? game.decks[i][0] : game.actions[i]
@@ -341,7 +426,8 @@ function fieldRef(r, ms, adjacent) {
   const legal = mine() && ((!deck && swapMode) || (m && !reason))
   const hi =
     m?.id === hint || (!deck && hint.startsWith('swap:') && hint.split(':').slice(1).includes(String(i)))
-  const inner = deck ? (id ? cardArt(id) + '<small>' + game.decks[i].length + '</small>' : '') : tileArt(id)
+  const warning = reason ? reason + '，可以改去水井。' : ''
+  const inner = deck ? (id ? cardArt(id) + '<small>' + game.decks[i].length + ' 张</small>' : '') : tileArt(id)
   const box = deck ? boardBox(...deckCells[i], 210, 134) : boardBox(...actionCells[i], 98, 86)
   return cmd(
     'ref|' + r,
@@ -350,17 +436,13 @@ function fieldRef(r, ms, adjacent) {
       (legal ? ' legal' : '') +
       (!deck && swapA === i ? ' chosen' : '') +
       (hi ? ' suggested' : '') +
+      (active === r ? ' executing' : '') +
       (game.left.includes(r) ? ' near' : ''),
     box +
-      ' ' +
-      tip(
-        (reason ? reason + '，可改取水井\n' : '') + (deck ? (id ? cardInfo(id) : '牌堆已空') : tileInfo(i)),
-      ) +
-      ` aria-label="${refName(game, r)}"`,
+      (deck && id ? ' data-card="' + id + '" data-reason="' + esc(warning) + '" ' : ' ') +
+      tip((warning ? warning + '\n' : '') + (deck ? (id ? cardInfo(id) : '牌堆已空') : tileInfo(i))) +
+      ` aria-label="${refName(game, r)}${deck ? `，剩余 ${game.decks[i].length} 张` : ''}"`,
   )
-}
-function pawn(i) {
-  return `<i class="pawn ${pc(i)}">${mon(i)}</i>`
 }
 function road(i, ms) {
   const pos = i
@@ -382,7 +464,7 @@ function road(i, ms) {
     const [x, y] = pos[Math.floor((n - 1) / 3)],
       isHere = seat >= 0 && game.ps[seat].step === n
     const action = ms.find((m) => m.id === 'climb:' + i + ':' + n)
-    const label = `${i ? '右' : '左'}路 第 ${n} 格 · 旗帜 ×${data.board.climbing.flagMultiplierBySpace[n]}\n${spec(climbEffect(game, i, n))}`
+    const label = `${i ? '右' : '左'}路 第 ${n} 格，每面旗帜值 ${data.board.climbing.flagMultiplierBySpace[n]} 分\n${rewardText(climbEffect(game, i, n))}`
     html += cmd(
       'step|' + i + '|' + n,
       isHere ? pawn(seat) : '',
@@ -407,36 +489,19 @@ function playAreas(ms) {
   }
   const yards = game.yards
     .map((id, i) => {
-      const coords = i
-        ? [
-            [0.183, 0.794],
-            [0.51, 0.794],
-            [0.827, 0.794],
-          ]
-        : [
-            [0.339, 0.49],
-            [0.674, 0.49],
-            [0.183, 0.794],
-            [0.51, 0.794],
-            [0.827, 0.794],
-          ]
-      const marks = owners(game, 'training', i)
-        .map(
-          (seat, j) => `<span class="placed" ${frame(1, 1)(...coords[j], 0.2, 0.267)}>${pawn(seat)}</span>`,
-        )
-        .join('')
       return asset(
         'train',
         i,
         boardBox(i ? 1764 : 1506, 192, 254, 189),
-        tileArt(id) + marks,
+        trainingTile(game, i),
         names[db[id].kind] +
           ' · ' +
           spec(db[id].cost) +
           '\n' +
-          db[id].chooseOne.map(spec).join(' 或 ') +
+          '任选一项奖励\n' +
+          db[id].chooseOne.map(rewardText).join('\n') +
           '\n' +
-          (i ? '头盔倍率 +2' : '武士刀、头盔倍率各 +1'),
+          (i ? '每顶头盔多得 2 分' : '每把武士刀、每顶头盔各多得 1 分'),
       )
     })
     .join('')
@@ -459,8 +524,8 @@ function playAreas(ms) {
           ' 列 · ' +
           spec({ food: x.food }) +
           '\n' +
-          spec(gardenEffect(game, i)) +
-          '\n终局 ' +
+          rewardText(gardenEffect(game, i)) +
+          '\n终局计分时算作 ' +
           spec(x.icons),
       )
     })
@@ -471,8 +536,10 @@ function playAreas(ms) {
         'goods',
         i,
         boardBox(i ? 1841 : 1636, 600, 71),
-        id ? tileArt(id) + '<small>' + game.goods[i].length + '</small>' : '',
-        id ? names[db[id].kind] + ' · ' + spec(db[id].cost) + '\n' + spec(db[id].icons) : '售罄',
+        id ? tileArt(id) + '<small>' + game.goods[i].length + ' 件</small>' : '',
+        id
+          ? names[db[id].kind] + '，剩余 ' + game.goods[i].length + ' 件\n需支付 ' + spec(db[id].cost) + '\n终局计分时算作 ' + spec(db[id].icons)
+          : '售罄',
       ),
     )
     .join('')
@@ -496,53 +563,51 @@ function playAreas(ms) {
       .join('')
   )
 }
-function track() {
+function gatePawns() {
   return game.ps
-    .map((p, i) => {
-      const total = game.phase === 'done' ? score(p).total : p.points
-      const label = nextName(i) + ' · ' + (game.phase === 'done' ? '终局总分 ' : '即时分 ') + total
-      const pos = (total - 1) % 40
-      const same = game.ps.every(
-        (q) => ((game.phase === 'done' ? score(q).total : q.points) - 1) % 40 === pos,
-      )
-      const mark = total
+    .map((p, i) =>
+      p.step === 0
         ? cmd(
-            'score',
-            pawn(i) + (total > 40 ? '<small>+' + Math.floor((total - 1) / 40) * 40 + '</small>' : ''),
-            'scorePiece',
-            boardBox(
-              29 + pos * 47.28 + (same ? (i ? 9 : -9) : 0),
-              same ? (i ? 32 : 18) : 25,
-              same ? 30 : 38,
-            ) +
-              ' ' +
-              tip(label),
+            'road|' + (p.path ?? i),
+            pawn(i),
+            'courtier',
+            boardBox(i ? 92 : 37, 580, 46) + ' ' + tip(nextName(i) + ' · 城门'),
           )
-        : ''
-      return (
-        mark +
-        (p.step === 0
-          ? cmd(
-              'road|' + (p.path ?? i),
-              pawn(i),
-              'courtier',
-              boardBox(i ? 92 : 37, 580, 46) + ' ' + tip(nextName(i) + ' · 城门'),
-            )
-          : '')
-      )
-    })
+        : '',
+    )
     .join('')
 }
 function board(ms, adjacent) {
-  return `<div class="field"><div class="board"><img class="original" alt="姬路城公共版图" draggable="false" src="${photo('43F')}">
-  ${cmd('score', '', 'strip', boardBox(950, 25, 1896, 50) + ' aria-label="计分轨" ' + tip('查看双方得分'))}
-  ${cmd('water', '', 'wellArea' + (mine() && phase(game) === 'action' ? ' legal' : ''), boardBox(165, 131, 319, 126) + ' aria-label="水井" ' + tip('水井 · 可代替一项相邻行动'))}
-  ${[0, 1].map((i) => road(i, ms)).join('')}${track()}
-  ${actionCells.map((_, i) => fieldRef('a' + i, ms, adjacent)).join('')}
-  ${deckCells.map((_, i) => fieldRef('d' + i, ms, adjacent)).join('')}
-  ${locations.map((_, i) => spot(i, ms)).join('')}
-  ${playAreas(ms)}
-  </div></div>`
+  // Split views crop the two regions separately, with the same piece coordinates.
+  const image = photo('43F')
+  const guide = mine() && !swapMode && !panelMode
+  const kind = phase(game)
+  const source = guide && activeAction(game)
+  // Once a card is bought its replacement is unrelated to the pending scroll.
+  const active = source && !source.well &&
+    (source.tile || (source.rootCard && game.decks[source.ref[1]]?.[0] === source.rootCard)) ? source.ref : ''
+  const focus = guide && (targetSpot >= 0 || game.phase === 'action')
+  const pendingRef = ms.find((m) => m.id === reviewId)?.ref
+  const links = (i) => {
+    if (!guide) return ''
+    if (kind === 'move') return lampLinks(i, sides[i])
+    if (i !== game.spot) return ''
+    return lampLinks(i, pendingRef ? [pendingRef] : kind === 'action' ? game.left : active ? [active] : [])
+  }
+  return `<div class="field"><div class="board" ${focus ? `data-focus="${kind}"` : ''}><div class="boardScene">
+  <div class="castleWindow"><div class="boardPlane">
+  <img class="original" alt="姬路城公共版图" draggable="false" src="${image}">
+  ${cmd('water', '', 'wellArea' + (mine() && kind === 'action' ? ' legal' : '') + (guide && kind === 'well' ? ' executing' : ''), boardBox(165, 131, 319, 126) + ' aria-label="水井" ' + tip('水井 · 可代替一项相邻行动'))}
+  ${[0, 1].map((i) => road(i, ms)).join('')}${gatePawns()}
+  ${actionCells.map((_, i) => fieldRef('a' + i, ms, adjacent, active)).join('')}
+  ${deckCells.map((_, i) => fieldRef('d' + i, ms, adjacent, pendingRef || active)).join('')}
+  ${locations.map((_, i) => spot(i, ms) + links(i)).join('')}
+  </div></div>
+  <div class="areasWindow"><div class="boardPlane">
+    <img class="original" alt="" draggable="false" src="${image}">
+    ${playAreas(ms)}
+  </div></div>
+  </div></div></div>`
 }
 function crests(kind, i, n) {
   const used = owners(game, kind, i)
@@ -560,10 +625,12 @@ function market() {
     .map((id) => {
       if (!id) return '<span class="emptyOffer">已取完</span>'
       const card = db[id]
-      const label = colorsTitle[card.color] + ' · ' + spec(card.income)
+      const label = '每次点亮' + colorsTitle[card.color] + '，额外获得 ' + spec(card.income)
       return cmd(
         'zone|lamps',
-        lampFace(id) + '<span>' + names[card.color] + '灯 ' + tokens(card.income, 18) + '</span>',
+        lampFace(id) +
+          '<span><span class="offerColor">' + colorsTitle[card.color] + '</span>' +
+          tokens(card.income, 18) + namedGains(card.income) + '</span>',
         'shelfCard',
         peek(id, false, label),
       )
@@ -573,7 +640,7 @@ function market() {
     '<section class="lampShelf">' +
     cmd(
       'zone|lamps',
-      '灯笼牌<span>牌库余 ' + game.supply.length + ' 张</span>' + ui('arrow', 15),
+      '灯笼牌<span>牌库还剩 ' + game.supply.length + ' 张</span>' + ui('arrow', 15),
       'shelfTitle',
     ) +
     '<div class="shelfCards">' +
@@ -590,7 +657,7 @@ function domainBoard(i, preview = false) {
   const cubes = resources
     .map(
       (k, j) =>
-        `<span class="resourceCube" ${domainBox(409 + 136 * j, 964 - 71.5 * p[k], 60)} ${tip(names[k] + ' × ' + p[k])}></span>`,
+        `<span class="resourceCube" data-track="${k}" ${domainBox(409 + 136 * j, 964 - 71.5 * p[k], 60)} ${tip('现有 ' + amountText(k, p[k]))}></span>`,
     )
     .join('')
   const swaps = Array.from(
@@ -612,13 +679,13 @@ function domainBoard(i, preview = false) {
         colorsTitle[c] +
         '剩余 ' +
         p.tokens[c] +
-        ' 枚\n' +
+        ' 盏\n' +
         (active
           ? targetSpot >= 0
             ? '放到' + places[targetSpot]
             : selected === c
               ? '再次点击取消'
-              : '选择或拖到城中灯位'
+              : '点击选择，或拖到城堡里的灯位上'
           : '点亮可得 ' + spec(income(p, c)))
       return cmd(
         key,
@@ -639,7 +706,7 @@ function domainBoard(i, preview = false) {
   return `<div class="mat" ${preview ? 'inert' : ''}><img class="original" src="${photo('53F')}" alt="${nextName(i)}的个人版图" draggable="false">
   ${cmd('player|' + i, '', 'matDetails', 'aria-label="查看领地"')}
   ${treasury}${cubes}${swaps}${lamps}
-  ${cmd(canChange ? 'exchange' : 'player|' + i, '', 'convert', domainBox(518, 367, 249, 85) + ' aria-label="兑换资源" ' + tip('2 大名印兑换 1 资源'))}
+  ${cmd(canChange ? 'exchange' : 'player|' + i, '', 'convert', domainBox(518, 367, 249, 85) + ' aria-label="兑换资源" ' + tip('用 2 枚大名印换取 1 份任意资源'))}
   ${cmd(canSwap ? 'swap' : 'player|' + i, '', 'swapZone', domainBox(194, 664, 172, 375) + ' aria-label="交换行动板块" ' + tip('换位标记 × ' + p.swap + (canSwap ? ' · 点击交换两块行动板块' : '')))}
   </div>`
 }
@@ -667,7 +734,7 @@ function pileRow(i, k, ms) {
   const flipped = lamp ? 0 : ids.filter((id) => p.up.includes(id)).length
   const ready = (id) => game.p === i && mine() && ms.some((m) => m.id === 'up:' + id)
   const canUpgrade = !lamp && ids.some(ready)
-  const details = lamp ? '点亮共得 ' + spec(income(p, k)) : '已升级 ' + flipped + ' / ' + n
+  const details = lamp ? '点亮' + label + '共可获得 ' + spec(income(p, k)) : '已升级 ' + flipped + ' / ' + n
   const info =
     label +
     '牌 · ' +
@@ -688,11 +755,12 @@ function pileRow(i, k, ms) {
             'player|' + i + '|' + id,
             cardArt(id, back),
             'heldLamp',
-            peek(id, back, label + '牌 · ' + spec(db[id].income) + '\n' + details),
+            peek(id, back, label + '牌每次额外提供 ' + spec(db[id].income) + '\n' + details),
           )
         }
         const up = p.up.includes(id),
           eligible = ready(id),
+          status = eligible ? '点击升级' : up ? '已升级' : '未升级',
           move = 'up:' + id
         const marks = Object.entries(db[id].upgraded)
           .map(([s, q]) => icon(s, 17).repeat(q))
@@ -704,7 +772,7 @@ function pileRow(i, k, ms) {
             (up ? ' upgraded' : '') +
             (eligible ? ' eligible' : '') +
             (eligible && hint === move ? ' suggested' : ''),
-          peek(id, up, (eligible ? '点击升级 · ' : up ? '已升级 · ' : '未升级 · ') + cardInfo(id)),
+          peek(id, up, status + ' · ' + cardInfo(id)) + ' data-status="' + status + '"',
         )
       })
       .join('')
@@ -785,40 +853,48 @@ function playerPanel(i, ms) {
       const inner = action
         ? moveBtn(action, contents, 'counterPick', tip(actionLabel) + ` aria-label="${actionLabel}"`)
         : contents
-      return `<span ${action ? '' : tip(label)}>${inner}</span>`
+      return `<span data-resource="${k}" ${action ? '' : tip(label)}>${inner}</span>`
     })
     .join('')
   const playerName = nextName(i)
   return `<section class="player ${pc(i)} ${active ? 'turn' : ''}">
   <div class="playerTop">
-  ${cmd('player|' + i, mon(i) + '<span><b>' + playerName + '</b><small>' + (status || level || '领地') + '</small></span>', 'domain', tip(playerName + ' ' + status + ' ' + level + '\n领地 · ' + p.cards.length + ' 张影响力牌，' + p.goods.length + ' 件商品') + ' aria-label="' + playerName + '的领地 ' + status + '"')}
+  ${cmd('player|' + i, mon(i) + '<span><b>' + playerName + '</b><small>' + (status || level || '领地') + '</small></span>', 'domain', tip(playerName + ' ' + status + ' ' + level + '\n查看卡牌与领地 · ' + p.cards.length + ' 张影响力牌，' + p.goods.length + ' 件商品') + ' aria-label="' + playerName + '的领地 ' + status + '"')}
   <div class="resources">${counters}</div>
-  ${point ? moveBtn(point, icon('points', 20) + '<em>' + v.total + '</em>', 'total counterPick', tip(point.title) + ' aria-label="领取 1 家族分"') : cmd('score', icon('points', 20) + '<em>' + v.total + '</em>' + ui('arrow', 14), 'total', tip('当前预计总分 · 即时分 ' + p.points + '\n点击对比双方计分'))}</div>
-  <div class="estate"><div class="owned hand">${piles}</div>${domainBoard(i)}<div class="owned extras">${acquired}</div></div>
+  ${point ? moveBtn(point, icon('points', 20) + '<em>' + v.total + '</em>', 'total counterPick', tip(point.title) + ' aria-label="领取 1 家族分"') : cmd('summary|' + i + '|score', icon('points', 20) + '<em>' + v.total + '</em>' + ui('arrow', 14), 'total', tip(scoreHint(v) + '\n点击查看得分来源、卡牌和双方对比') + ' aria-label="' + playerName + '的得分 ' + v.total + ' 分，查看明细" aria-haspopup="dialog"')}</div>
+  <div class="estate" data-name="${playerName}"><div class="owned hand">${piles}</div>${domainBoard(i)}<div class="owned extras">${acquired}</div></div>
   </section>`
+}
+function lampYields(p, compact = false) {
+  return colors
+    .map((c) => {
+      const { gains } = lampReward(p, c)
+      const reward = compact ? tokens(gains, 16) : namedGains(gains)
+      return `<div class="colorYield">${lantern(c)}<b>${colorsTitle[c]}</b><span class="gainList">${reward || '库存已满'}</span></div>`
+    })
+    .join('')
+}
+function sideArt(ref) {
+  if (ref[0] === 'a') return tileArt(game.actions[ref[1]])
+  const id = game.decks[ref[1]][0]
+  return id ? cardArt(id) : ''
 }
 function landingInfo(i) {
   const p = actor(game)
   const putting = game.turn < 12
   if (i < 0) {
-    const list = colors
-      .map((c) => {
-        const { gains } = lampReward(p, c)
-        return `<div class="colorYield">${lantern(c)}<b>${colorsTitle[c]}</b><span class="gainList">${namedGains(gains) || '库存已满'}</span></div>`
-      })
-      .join('')
-    return `<b>${putting ? '盖住什么颜色，就领哪份奖励' : '收回什么颜色，就领哪份奖励'}</b>${list}`
+    return `<b>${putting ? '奖励由你盖住的灯色决定' : '按收回的灯的颜色领奖'}</b>${lampYields(p)}`
   }
   const c = top(game, i)
   const actions = sides[i]
     .map((ref, index) => {
       const { name, detail } = actionSummary(game, ref)
-      return `<div class="nextSide"><span>${index ? '右侧' : '左侧'}</span><b>${name}</b><span>${detail}</span></div>`
+      return `<div class="nextSide"><span>${index ? '右侧' : '左侧'}</span>${sideArt(ref)}<b>${name}</b><span>${detail}</span></div>`
     })
     .join('')
   const source = (putting ? '盖住' : '收回') + colorsTitle[c]
-  return `<div class="immediate"><b>${places[i]} · ${source}后立即获得</b>${rewardDetail(p, c)}</div>
-    <div class="upcoming"><b>接着，左右两侧各行动一次</b>${actions}</div>`
+  return `<div class="immediate"><b><span class="landingSpot">${places[i]} · </span>${source}后获得</b>${rewardDetail(p, c)}</div>
+    <div class="upcoming"><b>接下来，左右两侧各行动一次</b>${actions}</div>`
 }
 
 // The inset is a window onto the same 1900 × 649 coordinate system as the board.
@@ -840,7 +916,7 @@ function castleMap(slots) {
         : ''
     })
     .join('')
-  return `<div class="slotKeys" style="aspect-ratio:${w}/${h}" role="group" aria-label="城堡灯位，编号与棋盘相同">
+  return `<div class="slotKeys" style="aspect-ratio:${w}/${h}" role="group" aria-label="城堡灯位，排列与棋盘相同">
     <div class="slotScene" ${crop}><img class="original" src="${photo('43F')}" alt="" draggable="false">${tiles}${decks}${slots}</div>
   </div>`
 }
@@ -851,7 +927,7 @@ function placementControls(ms, exchange) {
     locked = targetSpot >= 0
   const suggestion = ms.find((m) => m.id === hint)
   const label = locked
-    ? places[targetSpot] + ' · ' + directions[targetSpot]
+    ? places[targetSpot]
     : selected
       ? '已选' + colorsTitle[selected]
       : '点选灯位'
@@ -860,7 +936,7 @@ function placementControls(ms, exchange) {
       exchange +
       cmd('clearLamp', ui('close', 15) + '取消', 'cancelSpot', 'aria-label="取消选择"') +
       '</div>'
-    : '<span>' + (selected ? '点亮起的编号直接放灯' : '编号与棋盘一致') + '</span>'
+    : '<span>' + (selected ? '点击高亮灯位即可放灯' : '点城堡里的灯笼查看奖励') + '</span>'
   const advice =
     suggestion && !locked
       ? '<span class="advice">' + ui('hint', 16) + '建议 · ' + suggestion.title + '</span>'
@@ -874,7 +950,7 @@ function placementControls(ms, exchange) {
       const cls = 'slotKey' + (options.some((m) => m.id === hint) ? ' suggested' : '')
       return cmd(
         'locate|' + i,
-        '<span class="mapLamp">' + (empty ? '空' : lantern(top(game, i))) + spotNumber(i) + '</span>',
+        '<span class="mapLamp">' + (empty ? '空' : lantern(top(game, i))) + '</span>',
         cls,
         boardBox(...xy, 160, 150) +
           ` aria-label="${spotInfo(i)}" aria-pressed="${targetSpot === i}"` +
@@ -891,14 +967,14 @@ function placementControls(ms, exchange) {
         const title = '放' + colorsTitle[c]
         return moveBtn(
           m,
-          lantern(c) + '<span>' + title + '<small>手里有 ' + p.tokens[c] + ' 盏</small></span>',
+          lantern(c) + '<span>' + title + '<small>还剩 ' + p.tokens[c] + ' 盏</small></span>',
           'quick lampKey',
-          `aria-label="${title}到 ${places[targetSpot]}，手里有 ${p.tokens[c]} 盏"`,
+          `aria-label="${title}到${places[targetSpot]}，手里有 ${p.tokens[c]} 盏"`,
         )
       })
       .join('')
-    const rule = available.length > 1 ? '两种颜色奖励相同' : '只能放' + colorsTitle[available[0].c]
-    controls = `<div class="placeStep"><b>放到 ${places[targetSpot]}</b><span>${rule}</span></div><div class="lampKeys">${buttons}</div>`
+    const rule = available.length > 1 ? '两种灯的奖励相同' : '只能放' + colorsTitle[available[0].c]
+    controls = `<div class="placeStep"><b>放到${places[targetSpot]}</b><span>${rule}</span></div><div class="lampKeys">${buttons}</div>`
   } else if (locked) {
     const m = ms.find((x) => x.id === 'collect:' + targetSpot)
     controls =
@@ -906,9 +982,9 @@ function placementControls(ms, exchange) {
       moveBtn(m, lantern(m.c) + '收回' + colorsTitle[m.c], 'primary collectKey') +
       '</div>'
   }
-  return `${advice}<div class="placeStep"><b>${label}</b>${guide}</div>
+  return `${advice}<div class="placeStep"><b${!locked && !selected ? ' class="selectPrompt"' : ''}>${label}</b>${guide}</div>
     ${castleMap(slots)}
-    <div class="landing" aria-live="polite" aria-atomic="true">${landingInfo(targetSpot)}</div>${controls}`
+    <div class="lampDecision"><div class="landing" aria-live="polite" aria-atomic="true">${landingInfo(targetSpot)}</div>${controls}</div>`
 }
 
 // Hover changes only the readout and the two neighboring highlights.
@@ -934,22 +1010,25 @@ function sideControls(adjacent) {
       const id = deck ? game.decks[ref[1]][0] : game.actions[ref[1]]
       const { name, detail } = actionSummary(game, ref)
       const tooltip = deck ? (id ? cardInfo(id) : '牌堆已空') : tileInfo(+ref[1])
-      const info = reason || (!deck && spec(cost) ? '至少付 ' + priceText(cost) : detail)
-      const art = deck ? (id ? cardArt(id) : '') : tileArt(id)
+      const info = reason || (!deck && spec(cost) ? '至少需要 ' + priceText(cost) : detail)
+      const art = sideArt(ref)
       const label = '<b>' + side + '侧</b>' + (deck && !id ? '空牌堆' : name)
       const price = reason ? '<em>' + reason + '</em>' : '<span class="sideDetail">' + info + '</span>'
+      const effect = deck && id
+        ? '<small class="sideEffect">可选卷轴　' + scrollText(id) + '<br>升级后计入 ' + spec(db[id].upgraded) + '</small>'
+        : ''
       const choose = cmd(
         'ref|' + ref,
-        art + '<span class="actionName">' + label + '</span>' + price,
+        art + '<span class="actionName">' + label + '</span>' + price + effect,
         'actionKey' + (reason ? ' limited' : '') + (move?.id === hint ? ' suggested' : ''),
-        `aria-label="${side}侧${name} ${info}" ` + tip((reason ? reason + '\n' : '') + tooltip),
+        `aria-label="${side}侧${name} ${info}" ${deck && id ? 'data-card="' + id + '" data-reason="' + esc(reason) + '"' : ''} ` +
+          tip((reason ? reason + '\n' : '') + tooltip),
       )
       const water = moveBtn(
         well,
-        '改取水',
+        '去水井',
         'wellKey',
-        `aria-label="用水井代替${side}侧${name}" ` +
-          tip('用水井代替' + side + '侧' + name + '，自选一项奖励'),
+        `aria-label="用水井代替${side}侧${name}" ` + tip('放弃' + side + '侧行动，去水井自选一项奖励'),
       )
       return `<div class="sideChoice" data-ref="${ref}">${choose}${water}</div>`
     })
@@ -957,15 +1036,15 @@ function sideControls(adjacent) {
 }
 
 const pickTitles = {
-  garden: '选择庭园列',
+  garden: '在庭园放置家徽',
   train: '选择训练奖励',
-  court: '选择晋升落点',
+  court: '选择晋升步数',
   trade: '选择商品或牌',
   buy: '购买影响力牌',
   free: '免费取牌',
   up: '升级影响力牌',
   take: '取灯笼牌',
-  combo: '取牌并点灯',
+  combo: '拿灯笼牌并点灯',
 }
 
 function pickArt(m, kind) {
@@ -980,9 +1059,9 @@ function lampOffer(m, combo) {
   const p = actor(game)
   const { color, income: bonus } = db[m.card]
   const total = combo ? lampReward({ ...p, lamps: [...p.lamps, m.card] }, color) : null
-  const title = names[color] + '灯笼'
+  const title = names[color] + '灯笼牌'
   const info = Object.entries(bonus)
-    .map(([k, n]) => icon(k, 22) + names[k] + ' +' + n)
+    .map(([k, n]) => icon(k, 22) + '<span><span class="gainPrefix">每次多得 </span>' + amountText(k, n) + '</span>')
     .join('')
   const gain = total
     ? '<small>这次共得 ' +
@@ -996,32 +1075,76 @@ function lampOffer(m, combo) {
       `<span class="pickDetail"><b>${title}</b><span class="lampGain">${info}</span>${gain}</span>` +
       ui('arrow'),
     'pickRow lampOffer',
-    `aria-label="${title}，${spec(bonus)}${total ? '，点亮共得' + (spec(total.gains) || '0') + total.note : ''}"`,
+    `data-offer="${m.card}" aria-label="${title}，${spec(bonus)}${total ? '，点亮共得' + (spec(total.gains) || '0') + total.note : ''}"`,
   )
 }
 
-const panelCardName = (id) => names[db[id].kind] + '牌 · 编号 ' + id.slice(1)
+// A purchase, its payment picker and its final preview all use the same face.
+function priceLabel(cost) {
+  const parts = Object.entries(cost).filter(([, n]) => n)
+  if (!parts.length) return '免费'
+  return parts.map(([k, n], i) =>
+    '<span>' + (i ? '＋ ' : '支付 ') +
+    (k === 'mixed' || k === 'any' ? '' : icon(k, 16)) + amountText(k, n) + '</span>'
+  ).join('')
+}
+
+function choiceBody(m, kind, large = false) {
+  const { title, effect, score, scroll, flagValue } = choiceDetails(game, m)
+  const actual = large && m.ways.length === 1 ? m.ways[0] : m.cost
+  const missing = shortfall(actor(game), m.cost)
+  const art = pickArt(m, kind)
+  const image = large && m.card
+    ? cmd('source|' + m.card, art, 'choiceFace', 'aria-haspopup="dialog" aria-label="查看' + shortCard(m.card) + '"')
+    : '<span class="choiceFace">' + art + '</span>'
+  const payment = priceText(actual) || scroll ? '<span class="choiceCost">' + priceLabel(actual) + '</span>' : ''
+  const result = score
+    ? '<span class="choiceScore">' + (scroll ? '升级后' : '终局计入') + namedGains(score) + '</span>'
+    : flagValue
+      ? '<span class="choiceScore">' + icon('flag', 16) + '每面旗帜值 ' + flagValue + ' 分</span>'
+      : ''
+  const heading = '<b>' + title + '</b>'
+  const caption = '<span class="choiceLabel">' + heading + result + '</span>'
+  const scrollLine = scroll ? '<span class="optionalScroll">可选卷轴 · ' + scroll + '</span>' : ''
+  if (kind === 'pay') {
+    const payoff = effect ? '<span class="choiceGain">' + effect + '</span>' : scrollLine
+    return `<div class="choiceReview">${image}${caption}
+      <div class="choiceFlow" aria-live="polite">${payment}</div>${payoff}</div>`
+  }
+  const action = effect || (scroll ? '获得' + title : '')
+  const benefits = action ? '<span class="choiceGain">' + action + '</span>' : result
+  const warning = missing ? '<span class="choiceMissing">' + missing + '</span>' : ''
+  const arrow = payment && benefits ? ui('forward', 15) : ''
+  const flow = '<span class="choiceFlow">' + payment + arrow + benefits + '</span>'
+  if (large)
+    return '<div class="choiceReview">' + image + heading + flow + (action ? result : '') + scrollLine + '</div>'
+  // On the list the card's name and upgrade value are next to its face.
+  // Keep optional scroll costs separate from the price of acquiring it.
+  return image + (action ? caption : heading) + scrollLine +
+    (scroll ? payment : flow) + warning
+}
 
 function pickList(kind, items) {
   const rows = [...items.available, ...items.blocked]
     .map((m) => {
       if (kind === 'take' || kind === 'combo') return lampOffer(m, kind === 'combo')
-      const missing = shortfall(actor(game), m.cost)
-      const name = m.card ? panelCardName(m.card) : m.title
-      let info = m.info
-      if (kind === 'up') info = '牌背　' + info
-      if (kind === 'garden' || m.tile) info = '终局 ' + info
-      if (kind === 'court') info += ' · 旗帜倍率 ×' + data.board.climbing.flagMultiplierBySpace[m.n]
-      if (m.id.startsWith('buy:')) info = '卷轴 ' + info + ' · 升级 ' + spec(db[m.card].upgraded)
-      return moveBtn(
-        m,
-        `<span class="pickArt">${pickArt(m, kind)}</span><span class="pickDetail"><b>${name}</b><small>${info}</small></span><span class="pickPrice">${costLine(m.cost)}${missing || ui('arrow', 16)}</span>`,
-        'pickRow',
-        m.ways.length ? '' : 'disabled',
-      )
+      return moveBtn(m, choiceBody(m, kind), 'pickRow targetChoice', m.ways.length ? '' : 'disabled')
     })
     .join('')
   return '<div class="pickList">' + rows + '</div>'
+}
+
+function purchaseWarning(m) {
+  const pile = m.tile ? game.goods[m.i] : game.decks[m.i ?? m.ref?.[1]]
+  if (!pile || pile.length < 2) return ''
+  return '<p class="revealNote">翻出' + (m.tile ? '新商品' : '新牌') + '后无法撤销</p>'
+}
+
+function paymentChoices(options) {
+  return '<div class="payKeys" role="group" aria-label="选择支付方式">' + options.map((m) =>
+    cmd('bill|' + m.id, tokens(m.bill, 19), 'quick billOption' + (m.id === hint ? ' suggested' : ''),
+      'aria-pressed="false" aria-label="支付 ' + priceText(m.bill) + '" ' + tip(priceText(m.bill)))
+  ).join('') + '</div>'
 }
 
 function rewardControls(options) {
@@ -1033,7 +1156,7 @@ function rewardControls(options) {
         const key = m.resource
         return moveBtn(
           m,
-          icon(key, 24) + names[key] + (m.info ? '<small>已满</small>' : ''),
+          icon(key, 24) + amountText(key, 1) + (m.info ? '<small>已满</small>' : ''),
           'quick' + (m.info ? ' limited' : ''),
           tip(label) + ` aria-label="${label}"`,
         )
@@ -1051,21 +1174,16 @@ function startingCards(options) {
         const card = db[m.card]
         return moveBtn(
           m,
-          cardArt(m.card) +
-            '<span class="openingGains">' +
-            namedGains(card.initial) +
-            '</span>' +
-            '<span class="bonus">' +
-            names[card.color] +
-            '灯额外 ' +
-            namedGains(card.income) +
-            '</span>' +
-            ui('arrow'),
+          cardArt(m.card),
           'starter',
           peek(
             m.card,
             false,
-            colorsTitle[card.color] + ' · ' + spec(card.initial) + '，此后点亮额外获得' + spec(card.income),
+            colorsTitle[card.color] +
+              ' · ' +
+              spec(card.initial) +
+              '。此后每次点亮同色灯，额外获得 ' +
+              spec(card.income),
           ),
         )
       })
@@ -1074,26 +1192,65 @@ function startingCards(options) {
   )
 }
 
+function stepText(entry) {
+  return esc(entry.text) + (entry.change ? '<small>' + esc(entry.change) + '</small>' : '')
+}
+
 function recentMoves() {
-  if (!pref.hints || !game.log.length) return ''
-  const lines = game.log
-    .slice(-3)
-    .reverse()
-    .map(
-      (l) =>
-        `<div class="recentMove ${pc(l.p)}"><b>${nextName(l.p)}</b><span>${esc(l.text)}${l.change ? '<small>' + esc(l.change) + '</small>' : ''}</span></div>`,
-    )
-    .join('')
-  return '<div class="recent">' + cmd('log', '最近行动' + ui('arrow', 14)) + lines + '</div>'
+  if (!pref.hints || (phase(game) === 'finish' && mine())) return ''
+  const last = game.log.findLast((l) => !l.intermediate && l.turn === game.turn)
+  if (!last) return ''
+  return (
+    '<div class="recent">' +
+    cmd('log', '<span>上一步</span><span>' + stepText(last) + '</span>' + ui('arrow', 15)) +
+    '</div>'
+  )
+}
+
+function turnSummary() {
+  const steps = game.log.filter((x) => x.turn === game.turn && !x.intermediate)
+  return '<ol class="turnSteps">' + steps.map((x) => '<li>' + stepText(x) + '</li>').join('') + '</ol>'
+}
+
+function actionHeading(title, badge) {
+  const source = mine() && !panelMode && activeAction(game)
+  if (mine() && (reviewId || phase(game) === 'pay' || panelMode === 'exchange') && !source)
+    return ui('exchange', 21) + '<h2 aria-live="polite">' + title + '</h2>'
+  if (source?.well) return ui('well', 22) + '<h2 aria-live="polite">' + title + '</h2>'
+  if (!source || !(source.card || source.tile)) {
+    const symbol = mine() && !panelMode && !swapMode && { start: 'cards', move: 'lamp', action: 'castle', finish: 'check' }[phase(game)]
+    return `${symbol ? ui(symbol, 22) : mon(game.p)}<h2 aria-live="polite">${title}</h2><span>${badge}</span>`
+  }
+  const { side, card, tile } = source
+  const label = side + ' · ' + (card ? shortCard(card) : names[db[tile].action])
+  const info = card ? peek(card, false, label) :
+    'aria-label="' + label + '" ' + tip(descriptions[db[tile].action])
+  const face = phase(game) === 'scroll' ? mon(game.p) :
+    phase(game) === 'pay' && card === menu(game).move.card ? ui('exchange', 21) :
+    cmd('source|' + (card || tile), card ? cardArt(card) : tileArt(tile),
+      'sourceArt', 'aria-haspopup="dialog" ' + info)
+  return face + '<div class="sourceTitle" aria-live="polite"><small>' + label + '</small><h2>' + title + '</h2></div>'
+}
+
+function opponentPanel() {
+  const { card, tile, color, title, detail, record, op } = rival
+  const art = card ? cardArt(card, op === 'up' && !!record) : tile ? tileArt(tile) : color ? lantern(color) : ''
+  const image = art ? `<div class="rivalArt" data-card="${card || ''}">${art}</div>` : ''
+  const change = record?.change || detail
+  const status = paused ? '已暂停' : !record ? '准备行动' : record.intermediate ? '已选择' : '行动结果'
+  const label = record && !record.intermediate && !record.change ? record.text : title
+  return `<div class="rivalStep" role="status">${image}<div><small>${status}</small>
+    <strong>${esc(label)}</strong>${change && change !== label ? '<p>' + esc(change) + '</p>' : ''}</div></div>`
 }
 
 function actionPanel(ms, adjacent) {
   const kind = phase(game),
     t = menu(game)
+  const review = reviewId && ms.find((m) => m.id === reviewId)
   const options = ms.filter((m) => !m.id.startsWith('exchange:') && !['back', 'skip'].includes(m.id))
   const hm = ms.find((m) => m.id === hint)
   const exchangeButton = ms.some((m) => m.id.startsWith('exchange:'))
-    ? cmd('exchange', icon('seal', 19) + '兑换', 'secondary', tip('2 大名印兑换 1 资源'))
+    ? cmd('exchange', icon('seal', 19) + '兑换资源', 'secondary', tip('用 2 枚大名印换取 1 份任意资源'))
     : ''
   let title = pickTitles[kind],
     note = '',
@@ -1112,10 +1269,19 @@ function actionPanel(ms, adjacent) {
     mode = 'waitingTurn'
     footer = ''
     title = onlineError ? '正在重新连接…' : netLock ? '正在提交…' : isBot() ? '电脑正在行动' : '等待对手'
+    if (rival) {
+      title = nextName(game.p) + '的回合'
+      body = opponentPanel()
+    } else if (isBot() && paused) title = '电脑已暂停'
+  } else if (review) {
+    mode = 'reviewing'
+    title = review.tile ? '确认换取商品' : priceText(review.cost) ? '确认购买' : '确认取牌'
+    body = choiceBody(review, kind, true)
+    footer = purchaseWarning(review) + cmd('dismiss', '返回', 'secondary') + moveBtn(review, title, 'primary')
   } else if (panelMode) {
     const exchange = panelMode === 'exchange'
-    title = exchange ? '兑换资源' : '水井替代'
-    note = exchange ? '支付 2 枚大名印，换取 1 份资源。' : '选择要改为取水的一侧。'
+    title = exchange ? '兑换资源' : '改去水井'
+    note = exchange ? '支付 2 枚大名印，换取 1 份资源。' : '选择要放弃的行动，改从水井领取奖励。'
     body = exchange
       ? rewardControls(ms.filter((m) => m.id.startsWith('exchange:')))
       : adjacent
@@ -1148,64 +1314,49 @@ function actionPanel(ms, adjacent) {
       }
     } else if (kind === 'start') {
       title = '选择初始资源'
-      note = '选一张牌拿资源。以后每次点亮同色灯，还能多领一份奖励。'
       body = startingCards(options)
     } else if (kind === 'action') {
       const both = game.left.length === 2
       title = both ? '先做哪一项？' : '还剩一项行动'
-      const change = game.log.at(-1)?.change
-      note =
-        (change ? '<div class="lastChange">上一步　' + esc(change) + '</div>' : '') +
-        (both ? '左右各做一次，顺序由你决定。' : '做完这一项，就能结束回合。')
+      note = both ? '左右两侧各行动一次，顺序由你决定。' : ''
       body =
         '<div class="sideKeys">' +
         sideControls(adjacent) +
-        '</div>' +
-        '<div class="panelNote">不想做或付不起？点「改取水」，用这一侧的行动换一份自选奖励。</div>'
+        '</div><div class="panelNote">也可以放弃该侧行动，去水井自选一项奖励。</div>'
     } else if (kind === 'finish') {
-      title = '回合完成'
+      title = '回合总结'
       if (game.turn === 11) note = '归程开始后由' + nextName(game.p) + '先手。'
-      const gains = game.log.filter((x) => x.turn === game.turn && x.change).map((x) => esc(x.change))
-      body =
-        (gains.length ? cmd('log', gains.join('<br>'), 'turnChanges') : '') +
-        moveBtn(options[0], ui('check', 20) + options[0].title, 'primary')
+      body = turnSummary()
+      footer = moveBtn(options[0], ui('check', 20) + options[0].title, 'primary') + exchangeButton
     } else if (kind === 'pay') {
-      title = '选择支付组合'
-      note = t.move.title
-      body =
-        '<div class="payKeys">' +
-        options.map((m) => moveBtn(m, priceText(m.bill), 'quick')).join('') +
-        '</div>'
+      mode = 'reviewing'
+      title = '选择支付方式'
+      body = choiceBody(t.move, kind, true) + paymentChoices(options)
+      footer = purchaseWarning(t.move) + footer + cmd('confirmBill', '确认支付', 'primary', 'disabled')
     } else if (kind === 'scroll') {
       const card = db[t.id]
-      title = '使用卷轴？'
+      title = '要使用卷轴吗？'
       body =
         '<div class="scrollCard">' +
-        cardArt(t.id) +
+        cmd('source|' + t.id, cardArt(t.id), 'scrollFace', peek(t.id, false, '查看' + shortCard(t.id)) + ' aria-haspopup="dialog"') +
         '<b>' +
-        panelCardName(t.id) +
-        '</b><span>' +
-        spec(card.scroll) +
-        '</span></div>' +
-        (options.length
-          ? moveBtn(
-              options[0],
-              '使用卷轴' + (spec(card.scrollCost) ? '，另付 ' + priceText(card.scrollCost) : ''),
-              'primary',
-            )
-          : '<em>使用卷轴需另付 ' +
-            priceText(card.scrollCost) +
-            '，还' +
-            shortfall(actor(game), card.scrollCost) +
-            '</em>')
+        shortCard(t.id) +
+        '的卷轴' +
+        '</b><span class="choiceFlow">' +
+        (spec(card.scrollCost) ? '<span class="choiceCost">' + priceLabel(card.scrollCost) + '</span>' + ui('forward', 17) : '') +
+        '<span class="choiceGain">' +
+        rewardText(card.scroll) +
+        '</span></span></div>'
+      if (options.length) footer += moveBtn(options[0], '使用卷轴', 'primary')
+      else body += '<em class="choiceMissing">' + shortfall(actor(game), card.scrollCost) + '</em>'
     } else if (pickTitles[kind]) {
       const items = decision(game)
       note = items.reason
       if (!note) {
-        if (t.less) note = '费用已减免 1 资源'
-        else if (kind === 'up') note = '还可升级 ' + t.n + ' 张。升级后才计分。'
-        else if (kind === 'take') note = '选一张牌。以后每次点亮同色灯，都能多领这份奖励。'
-        else if (kind === 'combo') note = '选一张牌，立即领取该颜色的全部奖励，包括新牌的奖励。'
+        if (t.less) note = '下方显示的是减免后的费用。'
+        else if (kind === 'up') note = '还可以升级 ' + t.n + ' 张牌。升级后，牌背的图标才会计入总分。'
+        else if (kind === 'take') note = '每次点亮同色灯，都能多得这份奖励。'
+        else if (kind === 'combo') note = '立即点亮同色灯，新牌的奖励也算在内。'
       }
       body = pickList(kind, items)
     } else if (kind === 'light') {
@@ -1228,111 +1379,56 @@ function actionPanel(ms, adjacent) {
         .join('')
     } else {
       title = {
-        any: '领取 1 资源',
+        any: '选择一份资源',
         mixed: '选择货币',
-        well: '取水领奖',
-        discard: '弃掉 1 枚',
+        well: '选择水井奖励',
+        discard: '弃掉一枚货币',
       }[kind]
-      if (kind === 'well' || kind === 'mixed') note = '任选一项，数量加 1。'
+      if (kind === 'well') note = '从下列奖励中选择一项。'
       if (kind === 'discard') note = '钱币和大名印合计最多保留 10 枚。'
       body = rewardControls(options)
     }
-    if (!mode.includes('locked')) footer = exchangeButton + footer
-    if (hm && !mode.includes('placing'))
+    if (kind !== 'finish' && !mode.includes('locked')) footer = exchangeButton + footer
+    if (hm && kind !== 'start' && !mode.includes('placing'))
       note = `<span class="advice">${ui('hint', 16)}建议 · ${hm.title} ${hm.info || ''}</span>`
   }
-  const tools = online
-    ? cmd('leave', ui('back') + '本机桌') + cmd('online', ui('room') + '房间')
-    : cmd('undo', ui('back') + '撤销<kbd>Z</kbd>', '', moves.length ? '' : 'disabled') +
+  const tools = isBot()
+    ? cmd('pauseBot', ui(paused ? 'play' : 'pause', 15) + (paused ? '继续' : '暂停')) +
+      cmd('fastBot', fastTurn ? '正常速度' : '快进', '', tip('仅快进电脑的本回合'))
+    : online
+    ? cmd('leave', ui('back') + '<span>返回本机</span>', '', 'aria-label="返回本机"') + cmd('online', ui('room') + '房间')
+    : cmd(
+        'undo',
+        ui('back') + '撤销<kbd>Z</kbd>',
+        '',
+        canUndo() ? tip('撤销本回合的上一步') : 'disabled ' + tip(undoBlockReason()),
+      ) +
       cmd('hint', ui('hint') + (hint ? '收起建议' : '建议') + '<kbd>H</kbd>', '', mine() ? '' : 'disabled')
   const taking = mine() && !panelMode && ['take', 'combo'].includes(kind)
   const badge = taking
-    ? '牌库余 ' + game.supply.length + ' 张'
+    ? '牌库剩余 ' + game.supply.length + ' 张'
     : kind === 'done'
       ? ''
       : nextName(game.p) + ' · ' + clanName(game.p)
   return `<aside class="actionPanel ${mode}" data-phase="${kind}" aria-label="对局行动">
-    <div class="actionHead">${mon(game.p)}<h2 aria-live="polite">${title}</h2><span>${badge}</span></div>
-    <div class="prompt">${note ? '<div class="panelNote">' + note + '</div>' : ''}${body}</div>
-    ${footer ? '<div class="actionFoot">' + footer + '</div>' : ''}
-    ${recentMoves()}${taking ? '' : market()}
-    <div class="tableTools">${tools}${mode.includes('locked') ? cmd('zone|lamps', '灯笼牌', 'compactShelf') : ''}</div>
+    <div class="turnChoices">
+      <div class="actionHead">${actionHeading(title, badge)}</div>
+      <div class="prompt">${note ? '<div class="panelNote">' + note + '</div>' : ''}${body}</div>
+      ${footer ? '<div class="actionFoot">' + footer + '</div>' : ''}
+      ${rival ? '' : recentMoves()}
+    </div>
+    <div class="tableExtras">
+      ${taking ? `<div class="offerNote"><b>${badge}</b><span>${note}</span>
+        <div class="currentYields"><b>取牌前的点灯收益</b>${lampYields(actor(game), true)}</div>
+      </div>` : market()}
+      <div class="tableTools">${tools}${!taking ? cmd('zone|lamps', ui('cards') + '<span>灯笼牌</span><small>' + game.supply.length + '</small>', 'compactShelf', `aria-label="灯笼牌，牌库还剩 ${game.supply.length} 张"`) : ''}</div>
+    </div>
   </aside>`
 }
 
-function showChanges(previous) {
-  if (
-    !previous ||
-    !pref.motion ||
-    !Element.prototype.animate ||
-    matchMedia('(prefers-reduced-motion: reduce)').matches ||
-    watch
-  )
-    return
-  if (game.log.length <= previous.log.length) return
-  const seat = previous.p,
-    p = previous.ps[seat],
-    q = game.ps[seat]
-  const boardNode = $('.player.' + pc(seat))
-  const pulse = (el) =>
-    el?.animate(
-      [
-        { background: '#ffde81', transform: 'scale(1.23)' },
-        { background: 'transparent', transform: 'scale(1)' },
-      ],
-      { duration: 590, easing: 'ease-out' },
-    )
-  ;[...resources, ...money, 'swap', 'clan'].forEach((k, i) => {
-    if (k === 'clan' ? remaining(p) !== remaining(q) : p[k] !== q[k])
-      pulse(boardNode.querySelectorAll('.resources span')[i])
-  })
-  if (score(p).total !== score(q).total) pulse(boardNode.querySelector('.total'))
-  if (
-    p.cards.length !== q.cards.length ||
-    p.up.length !== q.up.length ||
-    p.lamps.length !== q.lamps.length ||
-    p.goods.length !== q.goods.length
-  )
-    pulse(boardNode.querySelector('.domain'))
-  const loc = game.spots.findIndex((a, i) => a.length !== previous.spots[i].length)
-  if (loc >= 0) {
-    const giving = game.spots[loc].length > previous.spots[loc].length
-    const color = top(giving ? game : previous, loc)
-    const at = $('[data-cmd="spot|' + loc + '"]')
-    const from = boardNode.querySelector('.miniLamp.' + color)
-    const start = from.getBoundingClientRect()
-    const end = at.getBoundingClientRect()
-    const [a, b] = giving ? [start, end] : [end, start]
-    const piece = document.createElement('div')
-    piece.innerHTML = '<span class="pieceFace">' + tileArt(lanternFace[color]) + '</span>'
-    piece.className = 'flying'
-    document.body.append(piece)
-    const pos = (r, z) =>
-      'translate(' +
-      (r.left + r.width / 2 - 18) +
-      'px,' +
-      (r.top + r.height / 2 - 18) +
-      'px) scale(' +
-      z +
-      ')'
-    const anim = piece.animate(
-      [
-        { transform: pos(a, a.width / 36) },
-        {
-          transform: pos(
-            { left: (a.left + b.left) / 2, top: (a.top + b.top) / 2 - 32, width: 35, height: 45 },
-            1.25,
-          ),
-        },
-        { transform: pos(b, b.width / 36) },
-      ],
-      { duration: 340, easing: 'ease-in-out' },
-    )
-    anim.onfinish = () => piece.remove()
-    at.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 390 })
-  }
-}
 function draw() {
+  stopMotion()
+  clearRoute?.()
   head()
   $('#tip').hidden = true
   if (online && !online.ready) {
@@ -1343,17 +1439,35 @@ function draw() {
   const ms = baseMoves()
   const adjacent = mine() && phase(game) === 'action' ? sideOptions(game, ms) : []
   document.body.classList.toggle('quiet', !pref.motion)
+  const opponentMoved = rendered && !watch && (online ? rendered.p !== online.seat : config.mode === 'bot' && rendered.p === 1)
+  if (rival && rendered !== game) {
+    if (game.p !== rendered?.p || !opponentMoved || game.phase === 'done') rival = null
+    else rival.record = game.log.at(-1)
+  }
+  const interval = opponentMoved && (rival || playbackSpeed() === 60)
+    ? opponentPace(playbackSpeed(), rival, rival?.record) * (online ? 0.65 : 1) : Infinity
+  const animate = pref.motion && !dialog.open && prepareMotion(app, rendered, game, interval)
+  if (!isBot() || rendered?.turn !== game.turn) fastTurn = paused = false
   const oldX = $('.field')?.scrollLeft || 0
   if (watch) drawReplay(ms)
   else
-    app.innerHTML = `<div class="layout liveTable">${board(ms, adjacent)}${actionPanel(ms, adjacent)}${playerPanel(0, ms)}${playerPanel(1, ms)}</div>`
+    app.innerHTML = `<div class="layout liveTable">
+      <div class="tableSurface">${board(ms, adjacent)}${actionPanel(ms, adjacent)}</div>
+      ${playerPanel(0, ms)}${playerPanel(1, ms)}
+    </div>`
   $('.field').scrollLeft = oldX
   if (targetSpot >= 0) showLanding(targetSpot)
-  showChanges(rendered)
+  // On a short screen a previous decision can leave the castle offscreen.
+  // Bring the lamps back at the start of the next local turn.
+  if (mine() && game.turn !== rendered?.turn && $('.placing') && $('.castleWindow')?.offsetWidth)
+    $('.castleWindow').scrollIntoView({ block: 'nearest' })
+  if (animate) animate()
   rendered = game
   automate()
 }
 function modal(title, html, cls = '') {
+  stopMotion()
+  clearRoute?.()
   clearTimeout(aiTimer)
   $('#tip').hidden = true
   dialog.className = cls
@@ -1362,60 +1476,57 @@ function modal(title, html, cls = '') {
   dialog.scrollTop = 0
 }
 dialog.addEventListener('close', automate)
+function revealScoreItem(item) {
+  const content = item.closest('.summaryContent')
+  const viewport = content.getBoundingClientRect()
+  const bounds = item.getBoundingClientRect()
+  if (bounds.top < viewport.top || bounds.bottom > viewport.bottom)
+    content.scrollTop += bounds.top - viewport.top - 6
+}
 dialog.addEventListener('click', (e) => {
+  const item = e.target.closest('summary.scoreLine, summary.balanceLabel')?.parentElement
+  if (item && !item.open) requestAnimationFrame(() => {
+    if (item.isConnected && item.open) revealScoreItem(item)
+  })
   if (e.target === dialog) {
     const r = dialog.getBoundingClientRect()
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close()
   }
 })
-function scoreDialog() {
-  const [a, b] = game.ps.map(score),
-    v = result(game),
-    done = game.phase === 'done'
-  const line = (name, f) =>
-    '<tr><th>' + name + '</th>' + [a, b].map((x, i) => '<td>' + f(x, i) + '</td>').join('') + '</tr>'
-  const math = [
-    null,
-    (x) => x.flag + ' × ' + x.flagRate,
-    (x) => x.katana + ' × ' + x.basic,
-    (x) => x.kabuto + ' × ' + x.helmetRate,
-    (x) => x.white + ' × ' + x.blue,
-  ]
-  modal(
-    done ? '终局结算' : '预计得分',
-    `<div class="outcome">${done ? (v.winner < 0 ? '共享胜利' : nextName(v.winner) + '获胜 · ' + v.by + '领先') : '按目前的领地与库存结算'}</div>
-  <table><thead>${line('计分项', (x, i) => nextName(i))}</thead><tbody>
-  ${['即时分', '旗帜', '武士刀', '头盔', '折纸', '钱币与大名印', '剩余资源', '商品金扇'].map((n, j) => line(n, (x) => (math[j] ? '<small>' + math[j](x) + ' = </small>' : '') + '<b>' + x.parts[j] + '</b>')).join('')}
-  ${line('总分', (x) => '<strong>' + x.total + '</strong>')}${line('已放家徽', (x, i) => 8 - remaining(game.ps[i]))}${line('晋升高度', (x, i) => game.ps[i].step)}</tbody></table>
-  <p>同分依次比较已放家徽数和晋升高度，再平分则共享胜利。</p>${done ? cmd('new', '新对局', 'primary wide') : ''}`,
-  )
+function currentSeat() {
+  if (online) return online.seat
+  return config.mode === 'bot' ? 0 : game.p
 }
-function cardPreview(id, up = false, action = '') {
-  return `<div class="cardPreview" data-owned="${id}">${cardArt(id, up)}<div><strong>${shortCard(id)} ${up ? '· 已升级' : ''}</strong><p>${spec(db[id].price)}　→　${spec(db[id].upgraded)}</p>${scrollText(id)}${action}</div></div>`
-}
-function playerDialog(i, face) {
-  const p = game.ps[i],
-    s = score(p)
-  modal(
-    nextName(i) + ' · 领地',
-    `<div class="largeMat ${pc(i)}">${domainBoard(i, true)}</div><h3>灯笼收益</h3><div class="lampChoice">${colors.map((c) => '<div>' + lantern(c) + '<b>' + colorsTitle[c] + ' × ' + p.tokens[c] + '</b><div>' + tokens(income(p, c)) + '</div></div>').join('')}</div>
-    ${lampList(p.lamps)}
-    <h3>影响力牌 · ${p.up.length} / ${p.cards.length} 已升级</h3>${
-      influenceKinds
-        .flatMap((k) => p.cards.filter((id) => db[id].kind === k))
-        .map((id) => cardPreview(id, p.up.includes(id)))
-        .join('') || '尚未购入'
-    }
-    <h3>商品</h3><div class="collection">${p.goods.map((id) => tileArt(id) + spec(db[id].icons)).join('') || '尚未购入'}</div>
-    <h3>家徽与晋升</h3><p>庭园 ${p.garden.map((x) => x + 1).join('、') || '无'}　基础 ${s.basic}　精英 ${s.elite}　剩余 ${remaining(p)} 枚</p><p>${p.path == null ? '路线未定' : p.path ? '右路' : '左路'} · 第 ${p.step} 格</p>${cmd('score', '对比双方得分', 'secondary wide')}`,
-  )
-  if (face) {
-    const target = dialog.querySelector('[data-owned="' + face + '"]')
-    if (target) {
+function scoreDialog(seat = currentSeat(), tab = 'compare', face = '') {
+  const done = game.phase === 'done'
+  const v = done && result(game)
+  const outcome = done && (v.winner < 0 ? '共享胜利' : nextName(v.winner) + '获胜 · ' + v.by + '领先')
+  const wasOpen = dialog.open && dialog.classList.contains('scoreBook')
+  const html = summaryView(game, {
+    seat, tab, outcome,
+    people: [nextName(0), nextName(1)],
+    promo: config.promo,
+    largeMat: tab === 'cards' ? `<div class="largeMat ${pc(seat)}">${domainBoard(seat, true)}</div>` : '',
+  })
+  modal(done ? '终局结算' : '得分总览', html, 'scoreBook')
+  dialog.dataset.seat = seat
+  dialog.dataset.tab = tab
+  const target = face && dialog.querySelector(tab === 'score' ? '[data-source="' + face + '"]' : '[data-owned="' + face + '"]')
+  if (target) {
+    if (target.matches('details')) target.open = true
+    if (tab === 'score') {
+      target.querySelector('summary').focus({ preventScroll: true })
+      revealScoreItem(target)
+    } else {
       target.classList.add('inspected')
       target.scrollIntoView({ block: 'center' })
     }
+  } else if (wasOpen) {
+    dialog.querySelector('.summaryTabs [aria-pressed="true"]').focus({ preventScroll: true })
   }
+}
+function cardPreview(id, up = false, action = '') {
+  return `<div class="cardPreview" data-owned="${id}">${cardArt(id, up)}<div><strong>${shortCard(id)} ${up ? '· 已升级' : ''}</strong><p>购买需要 ${spec(db[id].price)}</p><p>可选卷轴　${scrollText(id)}</p>升级后计入 ${spec(db[id].upgraded)}${action}</div></div>`
 }
 function zoneDialog(k) {
   let lines = [],
@@ -1424,8 +1535,8 @@ function zoneDialog(k) {
     title = '庭园'
     lines = game.gardens.map((id, i) => [
       tileArt(id, i < 3),
-      '第 ' + (i + 1) + ' 列 · ' + data.board.gardenColumns[i].food + ' 粮食',
-      spec(gardenEffect(game, i)) + '　终局 ' + spec(data.board.gardenColumns[i].icons),
+      '第 ' + (i + 1) + ' 列 · ' + data.board.gardenColumns[i].food + ' 份粮食',
+      rewardText(gardenEffect(game, i)) + '<br>终局计入 ' + spec(data.board.gardenColumns[i].icons),
       crests('garden', i, 2),
     ])
   } else if (k === 'train') {
@@ -1433,7 +1544,7 @@ function zoneDialog(k) {
     lines = game.yards.map((id, i) => [
       tileArt(id),
       names[db[id].kind] + ' · ' + spec(db[id].cost),
-      db[id].chooseOne.map(spec).join(' 或 ') + '<br>' + (i ? '头盔倍率 +2' : '武士刀、头盔倍率各 +1'),
+      db[id].chooseOne.map(rewardText).join('，或') + '<br>' + (i ? '每顶头盔多得 2 分' : '每把武士刀、每顶头盔各多得 1 分'),
       crests('training', i, db[id].capacity),
     ])
   } else if (k === 'trade') {
@@ -1469,7 +1580,7 @@ function roadDialog(i) {
   const j = game.ps.findIndex((p) => p.path === i)
   modal(
     (i ? '右' : '左') + '路晋升 · ' + (j < 0 ? '尚未选择' : nextName(j)),
-    `<p>${descriptions.court}</p><div class="roadDetail"><div>${tileArt(game.paths[i][1])}${tileArt(game.paths[i][0], true)}</div><div>${Array.from({ length: 7 }, (_, k) => `<p>第 ${7 - k} 格　${spec(climbEffect(game, i, 7 - k))}　· 旗帜 ×${data.board.climbing.flagMultiplierBySpace[7 - k]}</p>`).join('')}</div></div>`,
+    `<p>${descriptions.court}</p><div class="roadDetail"><div>${tileArt(game.paths[i][1])}${tileArt(game.paths[i][0], true)}</div><div>${Array.from({ length: 7 }, (_, k) => `<p>第 ${7 - k} 格　${spec(climbEffect(game, i, 7 - k))}　· 每面旗帜值 ${data.board.climbing.flagMultiplierBySpace[7 - k]} 分</p>`).join('')}</div></div>`,
   )
 }
 function helpDialog() {
@@ -1480,7 +1591,7 @@ function helpDialog() {
     ],
     [
       '如何放灯与收灯',
-      '城堡里的六个灯位和行动栏小图一一对应。从上往下，顶排是 1 号，中排从左到右是 2、3 号，底排是 4、5、6 号。每次行动开始可以花一枚换位标记，交换两块六角行动板块。去程选一枚灯笼放到灯位。空位不能与底色相同，叠放不能与堆中任何一枚同色。领取被盖住颜色的全部收益。归程从任意一摞拿走最上方的灯笼，不分原主，点亮拿回的颜色。',
+      '点城堡里的灯笼就能预览奖励，同时亮起的两侧板块或牌堆是接下来可以选择的行动。每次行动开始可以花一枚换位标记，交换两块六角行动板块。去程选一枚灯笼放到灯位。空位不能与底色相同，叠放不能与堆中任何一枚同色。领取被盖住颜色的全部收益。归程从任意一摞拿走最上方的灯笼，不分原主，点亮拿回的颜色。',
     ],
     [
       '相邻行动与水井',
@@ -1488,7 +1599,7 @@ function helpDialog() {
     ],
     [
       '灯笼与资源',
-      '红灯给粮食，黑灯给铁，白灯给珍珠母，再加所有同色牌的收益。每种资源上限 7，钱币与大名印共用 10 格，换位标记至多 2 枚。操作时可用 2 大名印兑换 1 资源。',
+      '红灯给粮食，黑灯给铁，白灯给珍珠母，再加所有同色牌的收益。每种资源上限 7，钱币与大名印共用 10 格，换位标记至多 2 枚。操作时可用 2 枚大名印换取 1 份任意资源。',
     ],
     [
       '买牌与升级',
@@ -1541,24 +1652,9 @@ function newDialog() {
   modal(
     '新对局',
     `<form id="newForm"><label>对战方式<select name="mode"><option value="bot">人机对局</option><option value="local">同机双人</option></select></label>
-  <label id="level">电脑难度<select name="level">${levels
-    .slice(1)
-    .map((x, i) => '<option value="' + (i + 1) + '">' + x + '</option>')
+  <label id="level">电脑难度<select name="level">${Object.entries(gameDifficulties)
+    .map(([id, { label }]) => `<option value="${id}">${label}</option>`)
     .join('')}</select></label>
-  <label id="version">高手搜索<select name="version">${Object.entries(searchVersions)
-    .map(([v, name]) => '<option value="' + v + '">' + name + '</option>')
-    .join('')}</select></label>
-  <label id="simulations">每次规划<select name="simulations"><option value="">默认 · 13 / 40 次</option><option value="64">64 次模拟</option><option value="128">128 次模拟</option>
-  <optgroup id="reviewOptions" label="终局复核（实验）">
-  <option value="ms100">复核 · 100 毫秒</option><option value="ms300">复核 · 300 毫秒</option>
-  <option value="ms1000">复核 · 1 秒</option><option value="ms1000+2">复核 · 1 秒 · 前两手加宽</option>
-  <option value="ms1000+adaptive">复核 · 1 秒 · 自适应</option>
-  <option value="ms1000+win">复核 · 1 秒 · 胜率</option>
-  <option value="ms1000+sigmoid">复核 · 1 秒 · 平滑胜率</option>
-  <option value="ms1000+v08">复核 · 1 秒 · v0.8 候选去重</option>
-  ${Object.entries(reviewVariants).map(([key, label]) =>
-    '<option value="ms1000+' + key + '">复核 · 1 秒 · ' + label + '</option>').join('')}
-  </optgroup></select></label>
   <label>去程先手<select name="first"><option value="0">樱家 · 玩家 1</option><option value="1">竹家 · 玩家 2 / 电脑</option><option value="-1">随机决定</option></select></label>
   <label>牌局种子<input name="seed" placeholder="留空随机" type="number" min="0" max="4294967295"></label>
   <label>金扇商品扩展 · Promo 1<input type="checkbox" name="promo"></label>
@@ -1569,40 +1665,20 @@ function newDialog() {
     v = local.config
   form.mode.value = v.mode
   form.level.value = String(v.level)
-  form.version.value = String(v.version ?? 3)
-  const variant = v.reviewVariant ?? (v.distinctReview ? 'v08' : v.winRate === true ? 'win' : v.winRate || v.wideReplies)
-  form.simulations.value = v.reviewRounds === 'timed'
-    ? 'ms' + v.timeMs + (variant ? '+' + variant : '')
-    : String(v.simulations ?? '')
   form.first.value = String(v.first)
   form.promo.checked = v.promo
-  form.mode.onchange = form.level.onchange = form.version.onchange = () => {
-    const bot = form.mode.value === 'bot'
-    $('#level').hidden = !bot
-    $('#version').hidden = $('#simulations').hidden = !bot || form.level.value !== '3'
-    const review = $('#reviewOptions')
-    review.hidden = review.disabled = form.version.value !== '6'
-    if (review.disabled && form.simulations.value.startsWith('ms')) form.simulations.value = ''
+  form.mode.onchange = () => {
+    $('#level').hidden = form.mode.value !== 'bot'
   }
   form.mode.onchange()
   form.onsubmit = (e) => {
     e.preventDefault()
     const f = new FormData(form)
     const n = Number(f.get('first'))
-    const advanced = f.get('mode') === 'bot' && f.get('level') === '3'
-    const budget = advanced && f.get('simulations')
-    const timed = budget && budget.startsWith('ms')
-    const [ms, option] = timed ? budget.slice(2).split('+') : []
-    const wideReplies = option === 'adaptive' ? option : option === '2' ? 2 : undefined
-    const winRate = option === 'sigmoid' ? option : option === 'win'
-    const reviewVariant = Object.hasOwn(reviewVariants, option) ? option : undefined
     dialog.close()
     setupLocal({
       mode: f.get('mode'),
       level: Number(f.get('level')),
-      version: advanced ? Number(f.get('version')) : 3,
-      simulations: budget && !timed ? Number(budget) : undefined,
-      ...(timed && { timeMs: Number(ms), wideReplies, winRate, distinctReview: option === 'v08', reviewVariant, reviewRounds: 'timed' }),
       first: n < 0 ? randomSeed() % 2 : n,
       promo: f.has('promo'),
       seed: f.get('seed') === '' ? randomSeed() : Number(f.get('seed')),
@@ -1613,10 +1689,11 @@ function newDialog() {
 function settingsDialog() {
   modal(
     '操作设置',
-    `<form id="preferences"><label>电脑操作间隔<select name="speed"><option value="60">快速</option><option value="310">标准</option><option value="850">慢速</option></select></label>
+    `<form id="preferences"><label>对手行动速度<select name="speed"><option value="60">快速（跳过预览）</option><option value="310">标准</option><option value="850">慢速</option></select></label>
   <label>显示最近行动<input type="checkbox" name="hints"></label><label>动效<input type="checkbox" name="motion"></label>
   <p>${online ? '联机房间 ' + online.code : '牌局种子 ' + config.seed}　·　${config.promo ? '含金扇商品' : '基础版'}</p>
-  <p>本机进度自动保存在当前浏览器。按 Z 撤销，按 H 获取建议，按 Esc 取消选择。</p><button class="primary wide">保存设置</button></form>`,
+  <p>${online ? '联机时不能撤销或使用建议。' : '本机进度自动保存。本回合可以逐步撤销。翻出新牌或新商品后，只能撤销这之后的操作。'}</p>
+  <p class="keyboardHelp">${online ? '' : '按 Z 撤销，按 H 获取建议。'}按 Esc 取消选择。</p><button class="primary wide">保存设置</button></form>`,
   )
   const f = $('#preferences')
   f.speed.value = pref.speed
@@ -1639,7 +1716,7 @@ function logDialog() {
           .reverse()
           .map(
             (l, i) =>
-              `<div class="entry"><b class="${pc(l.p)}">${nextName(l.p)}</b><div><small>${l.turn < 0 ? '准备' : (l.turn >= 12 ? '归程' : '去程') + ' ' + (Math.floor((l.turn % 12) / 2) + 1)}</small> ${esc(l.text)}<div>${l.change}</div></div>${!online && !watch ? cmd('inspect|' + (game.log.length - i), ui('eye', 17), '', tip('回看这一步')) : ''}</div>`,
+              `<div class="entry"><b class="${pc(l.p)}">${nextName(l.p)}</b><div><small>${l.turn < 0 ? '准备' : (l.turn >= 12 ? '归程' : '去程') + '第 ' + (Math.floor((l.turn % 12) / 2) + 1) + ' 回合'}</small> ${esc(l.text)}<div>${esc(l.change)}</div></div>${!online && !watch ? cmd('inspect|' + (game.log.length - i), ui('eye', 17), '', 'aria-label="回看这一步" ' + tip('回看这一步')) : ''}</div>`,
           )
           .join('')
       : '暂无行动。选择初始牌后将记录每一步。',
@@ -1653,7 +1730,8 @@ function historyDialog() {
       ? past
           .map(({ config: c, date, moves: ids }, i) => {
             const end = replay(c, ids)
-            return `<div class="entry"><div><b>${c.mode === 'online' ? '联机' : c.mode === 'bot' ? '人机 · ' + difficulty(c) : '同机双人'}　${end.ps.map((p) => score(p).total).join(' ∶ ')}</b><p>${new Date(date).toLocaleString('zh-CN')}</p></div>${cmd('watch|' + i, '逐步回看', 'secondary')}</div>`
+            return `<div class="entry"><div><b>${c.mode === 'online' ? '联机' : c.mode === 'bot' ? '人机 · ' + difficulty(c) : '同机双人'}　${end.ps.map((p) => score(p).total).join(' ∶ ')}</b><p>${new Date(date).toLocaleString('zh-CN')}</p></div>
+              <span class="historyActions">${cmd('watch|' + i + '|score', '查看结算', 'secondary')}${cmd('watch|' + i, '逐步回看', 'secondary')}</span></div>`
           })
           .join('')
       : '暂无完赛记录。对局结束时会自动保存棋谱，最多保留最近 60 局。',
@@ -1750,6 +1828,16 @@ function loadRoom(r) {
   if (r.archive) archive({ ...r.archive, id: 'online' + code })
   draw()
   if (r.archive && !old?.archive) scoreDialog()
+  else if (dialog.open && dialog.classList.contains('scoreBook')) {
+    const top = dialog.querySelector('.summaryContent').scrollTop
+    const detailKey = (el) => el.dataset.owned || el.dataset.source || el.className
+    const opened = new Set([...dialog.querySelectorAll('details[open]')].map(detailKey))
+    scoreDialog(+dialog.dataset.seat, dialog.dataset.tab)
+    for (const el of dialog.querySelectorAll('details')) {
+      if (opened.has(detailKey(el))) el.open = true
+    }
+    dialog.querySelector('.summaryContent').scrollTop = top
+  }
 }
 async function openRoom(op, code) {
   if (netLock) return
@@ -1759,6 +1847,7 @@ async function openRoom(op, code) {
     const r = await api(saved ? 'state' : op, saved || { code, promo: !!$('#roomPromo')?.checked })
     dialog.close()
     netLock = false
+    resetInput()
     loadRoom(r)
   } catch (e) {
     netLock = false
@@ -1784,12 +1873,22 @@ async function sendMove(id) {
   }
 }
 setInterval(async () => {
-  if (!online || netLock || online.archive) return
+  if (!online || netLock || online.archive || roomFrames.length) return
   const { code, token, version, ready } = online
   try {
-    const r = await api('state', { code, token, version, ready })
-    if (!online || online.code !== code || online.version !== version || netLock) return
+    const frames = ready && online.seat !== game.p && pref.speed !== 60 && !document.hidden && !dialog.open
+    const r = await api('state', { code, token, version, ready, frames })
+    if (!online || online.code !== code || online.version !== version || netLock || roomFrames.length) return
     if (!r.unchanged) {
+      if (r.frames?.length && !dialog.open && !document.hidden) {
+        const { frames, ...latest } = r
+        roomFrames = frames.map(({ id, state }, i) => ({
+          id, room: state ? { ...latest, state, version: version + i + 1, archive: null } : latest,
+        }))
+        onlineError = false
+        playOpponent()
+        return
+      }
       const prev = rendered
       resetInput()
       rendered = prev
@@ -1829,13 +1928,22 @@ function selectSpot(i, ms, preview) {
   if (mine() && phase(game) === 'move' && !swapMode) {
     if (!options.length)
       return toast(game.turn < 12 ? '请选择亮起的灯位，不能叠放相同颜色' : '此处已没有灯笼')
+    panelMode = ''
     if ((game.turn >= 12 && !preview) || selected) return advance(options[0].id)
     targetSpot = i === targetSpot ? -1 : i
     if (targetSpot < 0 || !options.some((m) => m.id === hint)) hint = ''
     draw()
     return
   }
-  modal(positionLabel(i), '<p>' + spotInfo(i).replaceAll('\n', '<br>') + '</p>')
+  modal(places[i], '<p>' + spotInfo(i).replaceAll('\n', '<br>') + '</p>')
+}
+// A single valid payment needs a preview too. Keep that selection local until
+// confirmation. Multiple payment methods use the game's cancellable pay step.
+function boardPurchase(m) {
+  if (m.ways.length > 1) return advance(m.id)
+  panelMode = ''
+  reviewId = m.id
+  draw()
 }
 function selectRef(r, ms) {
   const i = Number(r[1])
@@ -1851,17 +1959,21 @@ function selectRef(r, ms) {
     // Still allow going into a tile to exchange seals for the missing resources.
     const canExchange = side.convertible && ms.some((x) => x.id.startsWith('exchange:'))
     if (side.reason && !canExchange) return inspectRef(r, side)
+    if (side.move.card) return boardPurchase(side.move)
     return advance(side.move.id)
   }
   const m = r[0] === 'd' && ms.find((x) => x.id === 'buy:' + i)
-  if (mine() && m) return advance(m.id)
+  if (mine() && m) return boardPurchase(m)
   inspectRef(r)
 }
 function run(key, touch = false) {
-  const [op, a, b] = key.split('|'),
+  const [op, a, b, source] = key.split('|'),
     i = Number(a),
     ms = baseMoves()
   switch (op) {
+    case 'tableMenu':
+      tableMenu()
+      break
     case 'table':
     case 'leave':
       dialog.close()
@@ -1893,15 +2005,35 @@ function run(key, touch = false) {
     case 'settings':
       settingsDialog()
       break
+    case 'pauseBot':
+      if (!isBot()) return
+      paused = !paused
+      draw()
+      break
+    case 'fastBot':
+      if (!isBot()) return
+      fastTurn = !fastTurn
+      paused = false
+      draw()
+      break
+    case 'source': {
+      const card = db[a]
+      if (card.price) modal('正在执行的' + shortCard(a), cardPreview(a))
+      else modal(names[card.action], '<div class="item">' + tileArt(a) + '<p>' + descriptions[card.action] + '</p></div>')
+      break
+    }
     case 'log':
       logDialog()
       break
     case 'history':
       historyDialog()
       break
-    case 'watch':
-      enterWatch(read('archive', [])[i], 0)
+    case 'watch': {
+      const entry = read('archive', [])[i]
+      enterWatch(entry, b === 'score' ? entry.moves.length : 0)
+      if (b === 'score') scoreDialog()
       break
+    }
     case 'inspect':
       enterWatch(local, i)
       break
@@ -1929,27 +2061,47 @@ function run(key, touch = false) {
     case 'hint':
       if (!mine() || online) return
       panelMode = ''
+      reviewId = ''
       if (phase(game) === 'move') {
         targetSpot = -1
         selected = ''
         swapMode = false
         swapA = -1
       }
-      hint = hint ? '' : plan(game, 3, config)[0]
+      hint = hint ? '' : tablePlan(3)[0]
       draw()
       break
     case 'dismiss':
       panelMode = ''
+      reviewId = ''
       draw()
       break
     case 'exchange':
       if (!mine() || !ms.some((m) => m.id.startsWith('exchange:'))) return
       panelMode = 'exchange'
+      reviewId = ''
       draw()
       break
+    case 'bill': {
+      const bill = ms.find((m) => m.id === a)?.bill
+      if (!mine() || !bill) return
+      for (const option of document.querySelectorAll('.billOption'))
+        option.setAttribute('aria-pressed', String(option.dataset.cmd === key))
+      const confirm = $('.actionFoot [data-cmd="confirmBill"]')
+      confirm.disabled = false
+      confirm.dataset.bill = a
+      $('.choiceReview .choiceCost').innerHTML = priceLabel(bill)
+      break
+    }
+    case 'confirmBill': {
+      const id = $('.actionFoot [data-cmd="confirmBill"]')?.dataset.bill
+      if (mine() && ms.some((m) => m.id === id && m.bill)) advance(id)
+      break
+    }
     case 'go': {
       const move = ms.find((m) => m.id === a)
       if (!mine() || !move) return
+      if (a !== reviewId && /^(buy|goods):/.test(a) && !dialog.open) return boardPurchase(move)
       if (a.startsWith('gain:') && move.info && !dialog.open)
         return modal(
           names[move.resource] + '已满',
@@ -1963,7 +2115,8 @@ function run(key, touch = false) {
     }
     case 'product': {
       const opts = ms.filter((m) => m.id.startsWith(a + ':') && m.i === Number(b))
-      if (mine() && opts.length === 1) advance(opts[0].id)
+      if (mine() && opts.length === 1 && a === 'goods') boardPurchase(opts[0])
+      else if (mine() && opts.length === 1) advance(opts[0].id)
       else if (mine() && opts.length) {
         const row = $('.pickList [data-cmd="go|' + opts[0].id + '"]')
         row?.focus()
@@ -1976,16 +2129,20 @@ function run(key, touch = false) {
       if (mine() && actions.length === 1) advance(actions[0].id)
       else if (mine() && actions.length) {
         panelMode = 'water'
+        reviewId = ''
         draw()
       } else
         modal(
           '水井',
-          '<p>在结算相邻行动时，可用水井代替其中一项，领取 1 资源、钱币、大名印、换位标记或家族分。</p>',
+          '<p>你可以放弃灯位左侧或右侧的行动，改去水井领取一份奖励。可选一份资源、一枚钱币、一枚大名印、一枚换位标记或一点家族分。</p>',
         )
       break
     }
     case 'zone':
       zoneDialog(a)
+      break
+    case 'summary':
+      scoreDialog(a === undefined ? currentSeat() : i, b || 'score', source)
       break
     case 'score':
       scoreDialog()
@@ -1994,7 +2151,7 @@ function run(key, touch = false) {
       pileDialog(i, b, ms)
       break
     case 'player':
-      playerDialog(i, b)
+      scoreDialog(i, 'cards', b)
       break
     case 'road':
       roadDialog(i)
@@ -2026,6 +2183,7 @@ function run(key, touch = false) {
         return
       }
       hint = ''
+      panelMode = ''
       selected = selected === a ? '' : a
       draw()
       break
@@ -2037,6 +2195,7 @@ function run(key, touch = false) {
       selectRef(a, ms)
       break
     case 'zoom':
+      dialog.close()
       document.body.classList.toggle('zoomed')
       if ($('.field')) $('.field').scrollLeft = ($('.board').offsetWidth - $('.field').offsetWidth) * 0.32
       break
@@ -2052,7 +2211,28 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-cmd]')
   if (!b || b.disabled) return
   $('#tip').hidden = true
-  run(b.dataset.cmd, e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches)
+  const touch = e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches
+  const field = b.closest('.board')
+  const fromTable = b.closest('.liveTable')
+  // Split boards have a display:contents wrapper. Use the visible castle width
+  // so a desktop mouse still gets one-click actions on both regions.
+  const smallBoard = field && (field.clientWidth || field.querySelector('.castleWindow').clientWidth) < 600
+  run(b.dataset.cmd, touch || smallBoard)
+  // A choice on the mat or zoomed castle can change a prompt outside the
+  // viewport. Keep the next decision in sight without scrolling the desktop.
+  if (fromTable && !b.isConnected && !dialog.open && mine() && e.detail && !watch) {
+    const panel = $('.actionPanel')
+    if (panel && getComputedStyle(panel).display !== 'flex') {
+      const chooseSpot = panel.matches('.placing:not(.locked)') && $('.castleWindow')?.offsetWidth
+      const target = chooseSpot
+        ? $('.castleWindow')
+        : panel.querySelector('.lampKeys') || panel.querySelector('.prompt')
+      const rect = target.getBoundingClientRect()
+      if (rect.top < 0 || rect.bottom > innerHeight) {
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+    }
+  }
   if (e.detail === 0 && !dialog.open && mine() && !b.isConnected) {
     // Keep keyboard navigation inside the current choice across redraws.
     if (!panelMode && targetSpot >= 0) $('.lampKeys button')?.focus()
@@ -2071,7 +2251,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('keydown', (e) => {
   if (dialog.open || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
   if (e.key === 'Escape') {
-    if (panelMode) return run('dismiss')
+    if (panelMode || reviewId) return run('dismiss')
     if (selected || targetSpot >= 0 || swapMode || hint) {
       clearLamp()
       swapMode = false
@@ -2149,21 +2329,31 @@ document.addEventListener('pointermove', (e) => {
   pointed = b
   clearTimeout(toolDelay)
   tipBox.hidden = true
-  if (!b || (b.matches('.spot.legal') && $('.placing') && (targetSpot < 0 || b.matches('.chosen')))) return
+  if (!b || !b.dataset.tip || (b.matches('.spot.legal') && $('.placing') && (targetSpot < 0 || b.matches('.chosen')))) return
+  const starter = b.matches('.starter')
   toolDelay = setTimeout(() => {
     if (dialog.open || dragging || !b.isConnected || !b.matches(':hover')) return
     const face = b.dataset.face
-    tipBox.innerHTML = face
-      ? '<div class="peek">' + cardArt(face, b.dataset.side === 'back') + '</div>' + esc(b.dataset.tip)
-      : esc(b.dataset.tip)
+    tipBox.classList.toggle('starterPreview', starter)
+    if (starter) tipBox.innerHTML = cardArt(face)
+    else {
+      const infoCard = b.dataset.card || (db[face]?.price ? face : '')
+      const content = infoCard ? cardTooltip(infoCard, b.dataset.status, b.dataset.reason) : esc(b.dataset.tip)
+      tipBox.innerHTML =
+        (face ? '<div class="peek">' + cardArt(face, b.dataset.side === 'back') + '</div>' : '') + content
+    }
     tipBox.hidden = false
     const r = b.getBoundingClientRect(),
       w = tipBox.offsetWidth,
       h = tipBox.offsetHeight
-    tipBox.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.x + (r.width - w) / 2)) + 'px'
-    tipBox.style.top =
-      Math.max(6, Math.min(innerHeight - h - 6, r.y > h + 10 ? r.y - h - 7 : r.bottom + 7)) + 'px'
-  }, 350)
+    // Leave all the choices visible when the cards are in the right column.
+    const rail = starter && b.closest('.actionPanel').getBoundingClientRect()
+    const beside = rail && rail.left > w + 18
+    const x = beside ? rail.left - w - 12 : r.x + (r.width - w) / 2
+    const y = beside ? r.y + (r.height - h) / 2 : r.y > h + 10 ? r.y - h - 7 : r.bottom + 7
+    tipBox.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'
+    tipBox.style.top = Math.max(6, Math.min(innerHeight - h - 6, y)) + 'px'
+  }, starter ? 150 : 350)
 })
 function hideTip() {
   clearTimeout(toolDelay)

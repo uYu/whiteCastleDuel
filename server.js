@@ -16,8 +16,29 @@ const allowed = {
 function requireThat(ok, msg) {
   if (!ok) throw new Error(msg)
 }
-export async function host(dir = join(base, '.rooms')) {
+function opponentFrames({ moves, state, config }, seat, version) {
+  if (!Number.isSafeInteger(version) || version < 0) return
+  const count = moves.length - version
+  if (count < 1 || count > 10) return
+  if (!state.log.slice(version).every((entry) => entry.p === 1 - seat)) return
+
+  // The last move uses the response state. A one-move poll needs no replay.
+  const frames = []
+  if (count > 1) {
+    let current = replay(config, moves.slice(0, version))
+    for (let i = version; i < moves.length - 1; i++) {
+      current = play(current, moves[i])
+      frames.push({ id: moves[i], state: publicState(current) })
+    }
+  }
+  frames.push({ id: moves.at(-1) })
+  return frames
+}
+export async function host(dir = join(base, '.rooms'), { createsPerMinute = 0 } = {}) {
   const rooms = new Map()
+  // Each new room reserves memory and a persistent file. Limit creation only,
+  // so a burst of requests cannot interrupt moves or reconnects.
+  const recentCreates = []
   await mkdir(dir, { recursive: true, mode: 0o700 })
   for (const file of await readdir(dir)) {
     if (!/^[A-F0-9]{8}\.json$/.test(file)) continue
@@ -70,6 +91,9 @@ export async function host(dir = join(base, '.rooms')) {
     }
     const ready = r.seats.length === 2
     if (!changed && body.ready === ready && body.version === r.moves.length) return { unchanged: true }
+    const frames = op === 'state' && ready && body.ready === true && body.frames === true
+      ? opponentFrames(r, seat, body.version)
+      : undefined
     return {
       code,
       seat,
@@ -78,6 +102,7 @@ export async function host(dir = join(base, '.rooms')) {
       version: r.moves.length,
       promo: r.config.promo,
       state: ready ? publicState(r.state) : null,
+      ...(frames && { frames }),
       archive: r.state.phase === 'done' ? { config: r.config, moves: r.moves } : null,
     }
   }
@@ -101,7 +126,17 @@ export async function host(dir = join(base, '.rooms')) {
           text += chunk
           requireThat(text.length < 2048, '请求过长')
         }
-        json(200, await api(path.slice(5), JSON.parse(text)))
+        const body = JSON.parse(text)
+        if (path === '/api/create' && createsPerMinute > 0) {
+          const now = Date.now()
+          while (recentCreates[0] <= now - 60000) recentCreates.shift()
+          if (recentCreates.length >= createsPerMinute) {
+            res.setHeader('Retry-After', Math.ceil((recentCreates[0] + 60000 - now) / 1000))
+            return json(429, { error: '创建房间过于频繁，请稍后再试' })
+          }
+          recentCreates.push(now)
+        }
+        json(200, await api(path.slice(5), body))
         return
       }
       const file = path === '/' ? 'index.html' : path.slice(1)
@@ -123,6 +158,6 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const i = process.argv.indexOf('--port'),
     port = Number(i < 0 ? process.env.PORT || 5186 : process.argv[i + 1]),
     addr = process.env.HOST || '127.0.0.1'
-  const server = await host()
+  const server = await host(undefined, { createsPerMinute: Number(process.env.ROOM_CREATES_PER_MINUTE || 0) })
   server.listen(port, addr, () => console.log('姬路城对决  http://' + addr + ':' + server.address().port + '/'))
 }

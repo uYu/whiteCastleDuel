@@ -5,6 +5,7 @@ import {
   result,
   score,
   publicState,
+  revealsNewInformation,
   remaining,
   unflipped,
   resources,
@@ -14,6 +15,15 @@ import {
   sides,
   menu,
 } from './engine.js'
+import { policyLogit } from './policy.js'
+
+// The fixed opponent in docs/policy-training.md. Keep the benchmark API's
+// defaults separate from the three levels offered at the game table.
+export const gameDifficulties = {
+  1: { label: '初级' },
+  2: { label: '中级' },
+  3: { label: '高级', search: { version: 6, timeMs: 1000, reviewRounds: 'timed', policy: true } },
+}
 
 // Widen the shortlist with four turns left. Once a normal search can
 // reach the final score, spend more visits on the opponent's replies.
@@ -22,7 +32,7 @@ const horizon = 3
 const terminalTurn = 24 - horizon
 const expertWidth = turn => turn >= closingTurn ? 200 : 128
 
-// Each step includes its predecessors. Old saved games use V3.
+// Each step includes its predecessors. Benchmarks default to V3.
 export const searchVersions = {
   3: 'V3 · 原版',
   4: 'v0.4 · 行动渐进加宽',
@@ -160,15 +170,28 @@ function cashOut(s, path) {
   return best
 }
 
+// Match cpp/search.cpp: keep two choices by evaluation, then take one
+// unused choice by cumulative log probability. Sort ties in generation order.
+function policyOrder(generated, ranked) {
+  const prior = generated.sort((a, b) => b.logPrior - a.logPrior)
+  const mixed = new Set()
+  let h = 0, p = 0
+  while (mixed.size < prior.length) {
+    if (mixed.size % 3 === 2) mixed.add(prior[p++])
+    else mixed.add(ranked[h++])
+  }
+  return [...mixed]
+}
+
 // Shortlist complete turns, not individual clicks. Score finished paths
 // immediately so a longer, still unresolved reward cannot crowd them out.
-export function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false } = {}) {
+export function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false, policy = false, stats } = {}) {
   const ranked = []
-  function finish(z, path) {
+  function finish(z, path, logPrior = 0) {
     const end = easy ? { s: z, path } : cashOut(z, path)
-    ranked.push({ ...end, x: value(end.s) + (easy ? Math.random() * 3 : 0) })
+    ranked.push({ ...end, logPrior, x: value(end.s) + (easy ? Math.random() * 3 : 0) })
   }
-  let beam = [{ s, path: [] }]
+  let beam = [{ s, path: [], logPrior: 0 }]
   if (phase(s) === 'finish') finish(s, [])
   for (let depth = 0; depth < 25 && beam.length; depth++) {
     const next = [],
@@ -180,33 +203,49 @@ export function turnPlans(s, width, limit, { easy = false, swaps = true, widen =
       if (kind === 'finish') continue
       const exchanges = !easy && actor(z).seal >= 2 && ['garden', 'train', 'court', 'trade', 'scroll'].includes(kind)
       const blocked = exchanges ? [] : undefined
-      const ms = choices(z, { swaps, exchanges, blocked })
-      let playable = false
       // Limit swaps to tiles adjacent to the intended placement or collection.
       const swap = pos.swap
+      const ms = choices(z, { swaps, exchanges, blocked }).filter((m) => {
+        if (m.id === 'back') return false
+        if (swap && !sides[m.i].some((ref) => ref === 'a' + swap.a || ref === 'a' + swap.b)) return false
+        return !m.id.startsWith('exchange:') || usefulExchange(actor(z), m.resource, blocked)
+      })
+      const infer = policy && ms.length > 1
+      const startNext = next.length, startRank = ranked.length
+      let logZ = -Infinity
       for (const m of ms) {
-        if (m.id === 'back') continue
-        if (swap && !sides[m.i].some((ref) => ref === 'a' + swap.a || ref === 'a' + swap.b)) continue
-        if (m.id.startsWith('exchange:') && !usefulExchange(actor(z), m.resource, blocked)) continue
-        playable = true
         const path = pos.path.concat(m.id)
         const n = branch(z, m)
+        let logPrior = pos.logPrior
+        if (infer) {
+          const logit = policyLogit(z, m, n)
+          logPrior += logit
+          logZ = Math.max(logit, logZ) + Math.log1p(Math.exp(-Math.abs(logit - logZ)))
+          if (stats) stats.policyCalls++
+        }
         if (phase(n) === 'finish') {
-          finish(n, path)
+          finish(n, path, logPrior)
           continue
         }
         const key = JSON.stringify([actor(n), n.spots, n.actions, n.left, n.queue])
         if (seen.has(key)) continue
         seen.add(key)
-        next.push({ s: n, path, swap: phase(n) === 'move' ? m : null, x: estimate(n) + (easy ? Math.random() * 1.65 : 0) })
+        next.push({ s: n, path, logPrior, swap: phase(n) === 'move' ? m : null, x: estimate(n) + (easy ? Math.random() * 1.65 : 0) })
+      }
+      // Normalize across all legal siblings, including transpositions.
+      if (infer) {
+        for (let j = startNext; j < next.length; j++) next[j].logPrior -= logZ
+        for (let j = startRank; j < ranked.length; j++) ranked[j].logPrior -= logZ
       }
       // An unaffordable tile with only a back button must not use a beam slot.
-      if (playable && ++expanded >= width) break
+      if (ms.length && ++expanded >= width) break
     }
+    const generationOrder = policy && next.length > width ? next.slice() : null
     next.sort((a, b) => b.x - a.x)
-    beam = next
+    beam = generationOrder ? policyOrder(generationOrder, next) : next
   }
 
+  const generationOrder = policy && ranked.length > limit ? ranked.slice() : null
   ranked.sort((a, b) => b.x - a.x || a.path.length - b.path.length)
   // Keep the highest-ranked lines, then introduce distinct destinations
   // before their variations. The endgame already prioritizes coverage in V3.
@@ -222,7 +261,7 @@ export function turnPlans(s, width, limit, { easy = false, swaps = true, widen =
   }
   const selected = [],
     seen = new Set()
-  for (const item of ranked) {
+  for (const item of generationOrder ? policyOrder(generationOrder, ranked) : ranked) {
     const z = item.s,
       p = actor(z)
     // Avoid filling the shortlist with payment permutations of one move.
@@ -558,15 +597,9 @@ function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRo
 
 // A replacement card is public now. Reconsider the rest of a cached turn
 // even if the previous sequence of choices is still legal.
-export function revealed(before, after) {
-  return (
-    after.decks.some(([id], i) => id && id !== before.decks[i][0]) ||
-    after.goods.some(([id], i) => id && id !== before.goods[i][0]) ||
-    after.lamps.some((id, i) => id && id !== before.lamps[i])
-  )
-}
+export const revealed = revealsNewInformation
 
-export function plan(state, level = 2, { timeMs, simulations, stats, version = 3, reviewRounds = 0, wideReplies = 0, winRate = false, distinctReview = false, reviewVariant } = {}) {
+export function plan(state, level = 2, { timeMs, simulations, stats, version = 3, reviewRounds = 0, wideReplies = 0, winRate = false, distinctReview = false, reviewVariant, policy = false } = {}) {
   if (!Number.isInteger(version) || !searchVersions[version]) throw RangeError('未知的搜索版本')
   if (simulations !== undefined && (!Number.isSafeInteger(simulations) || simulations < 0))
     throw RangeError('模拟次数必须为非负整数')
@@ -576,6 +609,9 @@ export function plan(state, level = 2, { timeMs, simulations, stats, version = 3
     throw RangeError('复核轮数必须为非负整数，或在给定时限时使用 timed')
   if (reviewRounds && (version !== 6 || level !== 3 || simulations !== undefined))
     throw RangeError('终局复核仅适用于默认模拟次数的 v0.6 高手')
+  if (policy && (level !== 3 || version !== 6 || simulations !== undefined || (timeMs && !reviewRounds) ||
+      wideReplies || winRate || distinctReview || reviewVariant))
+    throw RangeError('固定策略网络只用于 v0.6 原版搜索和分差复核')
   if (typeof distinctReview !== 'boolean' || (distinctReview && !reviewRounds))
     throw RangeError('候选去重仅适用于终局复核，须用布尔值')
   if (reviewVariant !== undefined && (typeof reviewVariant !== 'string' || !Object.hasOwn(reviewVariants, reviewVariant) ||
@@ -589,7 +625,7 @@ export function plan(state, level = 2, { timeMs, simulations, stats, version = 3
   const deadline = timeMs === undefined ? undefined : performance.now() + timeMs
   simulations ??= reviewRounds || deadline === undefined ? (state.turn >= terminalTurn ? 40 : 13) : Infinity
   if (stats) Object.assign(stats, {
-    visits: 0, nodes: 0, rootMoves: 0, maxOutcomes: 0, maxDepth: 0,
+    visits: 0, nodes: 0, rootMoves: 0, maxOutcomes: 0, maxDepth: 0, policyCalls: 0,
     completed: 0, turns: 0, changed: false, wide: 0, hits: 0, wideRounds: 0,
     originalPrefixes: 0, reviewPrefixes: 0, reviewRanks: undefined, selectedRank: undefined,
     refine: undefined, fixed: undefined, marginChange: undefined, rootVisits: undefined,
@@ -609,7 +645,9 @@ export function plan(state, level = 2, { timeMs, simulations, stats, version = 3
   const width = [0, 5, 18, expertWidth(s.turn)][level] || 18
   const widen = search && version >= 4
   const limit = widen ? Math.min(width, actionCount(simulations)) : search ? (closing ? 9 : 6) : 1
-  const turns = turnPlans(s, width, limit, { easy: level === 1, swaps: level !== 1, widen })
+  const turns = turnPlans(s, width, limit, {
+    easy: level === 1, swaps: level !== 1, widen, policy: policy && s.turn < terminalTurn, stats,
+  })
   if (search && turns.length > 1)
     return searchTurns(s, turns, { simulations, deadline, stats, version, reviewRounds, wideReplies, winRate, distinctReview, reviewVariant })
   if (turns.length) return turns[0].path

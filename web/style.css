@@ -10,6 +10,8 @@
   --dim: #776b58;
   --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'SimSun', serif;
   --shadow: 0 3px 7px #49392117, 0 1px 1px #4637241f;
+  /* The first 52 units of the 1900 × 649 print are the tabletop score track. */
+  --board-height: 597;
   font:
     15px/1.45 'PingFang SC',
     'Microsoft YaHei',
@@ -22,22 +24,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #ebe3d1;
-  background-image:
-    linear-gradient(115deg, #fff9e881, #e4d6ba22),
-    radial-gradient(
-      circle at 50% 100%,
-      transparent 20%,
-      #b4976619 22% 24%,
-      transparent 26% 40%,
-      #b4976619 42% 44%,
-      transparent 46% 60%,
-      #b4976617 62% 64%,
-      transparent 66%
-    );
-  background-size:
-    auto,
-    37px 19px;
+  background: #f3f2eb;
 }
 button,
 input,
@@ -104,8 +91,7 @@ a {
 header {
   background: #152c36;
   color: #fdf4d9;
-  border-bottom: 3px solid #bea06a;
-  box-shadow: 0 2px 10px #23170433;
+  border-bottom: 1px solid #27424a;
 }
 .topbar,
 main {
@@ -170,10 +156,10 @@ nav button:hover,
 nav button.active:after {
   content: '';
   position: absolute;
-  bottom: -3px;
+  bottom: -1px;
   left: 0;
   right: 0;
-  height: 4px;
+  height: 3px;
   background: #fed283;
 }
 .toptools {
@@ -193,15 +179,12 @@ nav button.active:after {
   padding: 8px 18px;
 }
 .primary {
-  background: linear-gradient(#b44734, #9e382a);
-  color: #fff6dd;
-  border: 1px solid #963928;
-  box-shadow:
-    0 2px 3px #4924172e,
-    inset 0 0 0 1px #f2be8955;
+  background: #ac402c;
+  color: #fff;
+  border: 1px solid #a13927;
 }
 .toptools .primary {
-  border: 1px solid #dc865b;
+  border: 1px solid #bc5844;
 }
 .primary:hover {
   filter: brightness(1.12);
@@ -303,59 +286,48 @@ dialog {
   --light: #39718b;
 }
 .player {
-  background: var(--paper);
+  background: #fffefa;
+  border: 1px solid #d8dad2;
+  border-radius: 7px;
+  box-shadow: none;
   flex: none;
 }
 .player.turn {
-  border-color: #ac753b;
-  box-shadow:
-    0 0 0 1px #c69854,
-    0 3px 7px #68481821;
+  border-color: color-mix(in srgb, var(--accent) 40%, white);
 }
 .playerTop {
   position: relative;
   display: flex;
   align-items: center;
-  padding: 1.8cqw 3.9cqw;
-  gap: 2.1cqw;
-  color: #fff7e5;
-  background-color: var(--accent);
-  background-image:
-    linear-gradient(95deg, var(--deep), transparent 67%),
-    repeating-radial-gradient(
-      circle at 50% 100%,
-      transparent 0 3px,
-      #ffeab719 3.5px 4.5px,
-      transparent 5px 6px
-    );
-  background-size:
-    auto,
-    36px 18px;
-  border-bottom: 2px solid #c39457;
+  color: var(--ink);
+  background-color: #fffef9;
+  border-bottom: 1px solid #e1daca;
 }
 .playerTop .mon {
-  width: 9.9cqw;
-  color: #ffe4af;
+  color: inherit;
 }
 .playerTop b {
   font: 900 clamp(18px, 5.55cqw, 23px)/1.1 var(--serif);
   letter-spacing: 1.2px;
 }
 .total {
-  margin-left: auto;
+  color: var(--deep);
   font-weight: 700;
-  gap: 1.4cqw;
+  gap: 0.7cqw;
+  padding-inline-start: 1cqw;
+  border-left: 1px solid #ded8ca;
 }
 .total .symbol {
-  filter: drop-shadow(0 0 1px #fff4bd);
-  width: 6.7cqw;
+  width: 4.9cqw;
   height: auto;
 }
 .total em {
-  font: 700 7.2cqw/1 Georgia;
+  font: 800 5.1cqw/1 system-ui;
+  font-variant-numeric: tabular-nums;
 }
 .total:hover {
-  color: #ffe0a0;
+  color: var(--accent);
+  background-color: #f8f1e2;
 }
 .decision {
   padding: 4.4cqw 4.1cqw 0;
@@ -371,8 +343,6 @@ dialog {
 .buttons,
 .last,
 .option,
-.starter,
-.starterCopy strong,
 .item,
 .cardPreview,
 .modalHead,
@@ -411,7 +381,6 @@ dialog {
 .flex button {
   border-radius: 6px;
 }
-.starter,
 .option,
 .lampChoice > *,
 .gains button,
@@ -422,7 +391,6 @@ dialog {
   border: 1px solid #d0b98f;
   box-shadow: 0 2px 2px #48331c0c;
 }
-.starter,
 .option {
   width: 100%;
   text-align: left;
@@ -430,7 +398,6 @@ dialog {
   justify-content: flex-start;
   padding: 2.1cqw 2.8cqw;
 }
-.starter:hover,
 .option:hover,
 .lampChoice button:enabled:hover,
 .gains button:hover,
@@ -444,40 +411,11 @@ dialog {
     0 1px 3px #6f461926,
     inset 0 0 0 1px #d2a15d;
 }
-.starter .portrait,
 .option .portrait {
   width: 12.2cqw;
   border-radius: 3px;
   box-shadow: 0 1px 3px #3b251f55;
 }
-.starterCopy {
-  display: flex;
-  flex-direction: column;
-  gap: 2.1cqw;
-}
-.starterCopy > div,
-.starterCopy small {
-  display: flex;
-  align-items: center;
-  gap: 2cqw;
-}
-.starterCopy .num {
-  font-size: 4.65cqw;
-}
-.starterCopy small .num {
-  font-size: 3.65cqw;
-}
-.starterCopy strong {
-  font-size: 4.6cqw;
-  gap: 2.5cqw;
-}
-.starterCopy small {
-  color: var(--dim);
-  font-family: 'PingFang SC', sans-serif;
-  font-size: 3.45cqw;
-  gap: 1cqw;
-}
-.starter .ui,
 .option .ui {
   margin-left: auto;
   color: #8f784f;
@@ -654,14 +592,6 @@ dialog {
     transform: scale(0.91);
   }
 }
-.turn .playerTop .mon {
-  animation: enter 0.32s;
-}
-@keyframes enter {
-  from {
-    transform: rotate(-30deg) scale(0.65);
-  }
-}
 .quiet * {
   animation: none !important;
   transition: none !important;
@@ -812,6 +742,14 @@ input[type='checkbox'] {
 .entry small {
   color: var(--dim);
 }
+.historyActions {
+  display: grid;
+  gap: 6px;
+}
+.historyActions button {
+  font-size: 14px;
+  min-height: 38px;
+}
 .cardPreview .art {
   width: 36%;
 }
@@ -898,8 +836,28 @@ summary {
   box-shadow: 0 4px 16px #24190655;
 }
 #tip {
-  max-width: 285px;
+  max-width: min(340px, 95vw);
   white-space: pre-line;
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+#tip .cardNote {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: baseline;
+  line-height: 1.52;
+}
+.cardNote strong {
+  grid-column: 1/-1;
+  font-size: 16px;
+  border-bottom: 1px solid #ffffff30;
+  padding-bottom: 5px;
+  margin-bottom: 4px;
+}
+.cardNote b {
+  font-size: 13px;
+  color: #f3ce88;
 }
 #toast {
   opacity: 0;
@@ -918,15 +876,48 @@ summary {
     transition: none !important;
   }
 }
-.flying {
+.motionLayer {
   position: fixed;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: 6;
+}
+.inFlight {
+  position: absolute;
   top: 0;
   left: 0;
   filter: drop-shadow(0 4px 4px #100b0b66);
-  width: 36px;
-  height: 36px;
+}
+.inFlight > .art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+}
+.motionDelta {
+  position: absolute;
+  padding: 3px 4px;
+  border: 1px solid white;
+  border-radius: 5px;
+  color: white;
+  background: #176149;
+  box-shadow: 0 1px 3px #20160333;
+  font: 750 clamp(13px, 1.1vw, 16px)/1.05 system-ui;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.motionDelta.scoreDelta {
+  background: #203f58;
+  font-size: clamp(11px, 1vw, 14px);
+}
+/* Keep a score change clear of the adjacent crest counter during the flight. */
+.motionDelta ~ .scoreDelta {
+  translate: 0 -115%;
+}
+.motionDelta.costDelta {
+  background: #a53523;
 }
 .payments {
   max-height: 40vh;
@@ -1012,8 +1003,8 @@ main {
   grid-column: 1/-1;
   overflow-x: auto;
   border-radius: 7px;
-  border: 2px solid #86643b;
-  box-shadow: 0 2px 8px #34261042;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #d5d7cf;
   scrollbar-width: thin;
   overscroll-behavior-x: contain;
 }
@@ -1026,7 +1017,14 @@ main {
   user-select: none;
 }
 .board {
-  aspect-ratio: 4032/1377;
+  aspect-ratio: 1900 / var(--board-height);
+  overflow: hidden;
+}
+.boardScene {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(100% * 649 / var(--board-height));
+  isolation: isolate;
 }
 .original {
   width: 100%;
@@ -1037,46 +1035,70 @@ main {
   pointer-events: none;
   z-index: -1;
 }
-.board > .original,
+.boardScene,
+.slotScene {
+  background: linear-gradient(#285682 8%, #376690 27%, #648fae 46%, #c6d2da 63%);
+}
+.board .original,
 .slotScene > .original {
   filter: url(#castle-sky);
 }
 .mat > .original {
   filter: url(#estate-paper);
 }
+.art:is(.act, .train, .garden, .goods) {
+  filter: url(#printed-tile);
+}
+.art.asc {
+  filter: brightness(1.28) saturate(1.15);
+}
+.art.influence {
+  filter: url(#printed-card);
+}
+.art.portrait {
+  filter: brightness(1.16) saturate(1.1);
+}
 .zoomed .board {
   width: max(140%, 1150px);
 }
-.board > *,
+.tableSurface,
+.turnChoices,
+.tableExtras,
+.castleWindow,
+.areasWindow,
+.boardPlane {
+  display: contents;
+}
+.areasWindow .original,
+.offerNote,
+.spot > .lantern {
+  display: none;
+}
+.boardPlane > *,
 .mat > *,
 .placed {
   position: absolute;
 }
-.board > button,
+.board button,
 .mat button {
   border-radius: 3px;
 }
-.board > button:hover:not(.strip),
+.board button:hover,
 .board .legal,
 .board .chosen,
 .miniLamp.chosen,
 .miniLamp.legal,
 .marketCard.legal {
   z-index: 4;
-  outline: 2px solid #ffeb97;
-  box-shadow:
-    0 0 0 3px #814f14,
-    0 0 12px 4px #fbc856;
-  filter: brightness(1.09);
+  outline: 2px solid #ffdc79;
+  box-shadow: 0 0 0 3px #693812;
 }
 .board .legal:focus-visible,
 .board .legal:hover,
 .miniLamp.chosen,
 .board .chosen {
-  outline: 3px solid #fbad42;
-  box-shadow:
-    0 0 0 4px #693414,
-    0 0 13px 7px #fff194;
+  outline: 3px solid #ffb641;
+  box-shadow: 0 0 0 4px #693414;
 }
 .board .wellArea.legal {
   box-shadow: inset 0 0 0 2px #ffea91;
@@ -1091,7 +1113,7 @@ main {
 .board .deck,
 .board .product,
 .pathArt {
-  filter: drop-shadow(0 0.13cqw 0.1cqw #20170bb3);
+  filter: drop-shadow(0.08cqw 0.15cqw 0.08cqw #15131ae0);
 }
 .board .actionTile .art,
 .board .spot > .art,
@@ -1104,7 +1126,8 @@ main {
   border-radius: 2%;
   clip-path: inset(1.5% 2.3% 3.4% 1.5% round 3%);
 }
-.board .actionTile .art {
+.board .actionTile .art,
+.inFlight[data-kind='swap'] .art {
   clip-path: polygon(0 49%, 24% 2%, 73% 2%, 97% 49%, 73% 95%, 24% 95%);
 }
 .board .actionTile.legal,
@@ -1119,20 +1142,14 @@ main {
 }
 .board .deck:not(:empty) {
   box-shadow:
-    0 0.13cqw #efcc85,
-    0 0.22cqw #503622,
-    0 0.32cqw #f1d9ab,
-    0 0.44cqw #4a3622,
-    0 0.5cqw 0.35cqw #1d170db3;
+    0 0.14cqw #fff3cf,
+    0 0.28cqw #4e3926;
 }
 .board .deck.legal {
-  box-shadow:
-    0 0 0 3px #814f14,
-    0 0 12px 4px #fbc856;
+  box-shadow: 0 0 0 3px #814f14;
 }
 .board .deck small,
 .board .goods small,
-.scorePiece small,
 .miniLamp b {
   background: #162f38;
   color: #fff3cb;
@@ -1149,9 +1166,18 @@ main {
   padding: 0 0.22cqw;
   box-shadow: 0 1px 2px #1a140cb3;
 }
+.board .deck small,
 .board .goods small {
-  right: -9%;
-  bottom: -4%;
+  background: #fff;
+  color: #132f3d;
+  border: 1px solid #23353c;
+  font: 700 max(10px, 1.04cqw)/1.34 system-ui;
+  padding-inline: 0.32em;
+  white-space: nowrap;
+  right: 50%;
+  bottom: 100%;
+  transform: translate(50%, 50%);
+  box-shadow: 0 1px 2px #0004;
 }
 .board .plant {
   align-items: flex-start;
@@ -1261,10 +1287,6 @@ main {
 .board .step .mon {
   width: 100%;
 }
-.scorePiece small {
-  font-size: 0.72cqw;
-  bottom: -23%;
-}
 .board .step.legal {
   background: #fff39933;
 }
@@ -1285,13 +1307,19 @@ main {
 
 .playerTop {
   min-height: calc(8.15cqw + 2px);
-  padding: 0.65cqw 1.8cqw;
-  gap: 1.4cqw;
+  padding: 0.65cqw 1.2cqw 0.65cqw 0;
+  gap: 0.8cqw;
   justify-content: space-between;
 }
 .domain {
-  gap: 1.2cqw;
+  align-self: stretch;
+  gap: 0.9cqw;
   white-space: nowrap;
+  padding-inline: 1.4cqw;
+  background: color-mix(in srgb, var(--accent) 11%, #fffef9);
+  color: var(--deep);
+  border-radius: 0 5px 5px 0;
+  outline-offset: -2px;
 }
 .domain .mon {
   width: 5.9cqw;
@@ -1310,13 +1338,9 @@ main {
   display: block;
   line-height: 1.05;
   font-size: clamp(10px, 2.5cqw, 13px);
-  color: #f5e4cd;
 }
-.turn .domain small {
-  color: #ffe7a1;
-}
-.domain:hover span {
-  color: #ffcf6e;
+.domain:hover {
+  filter: brightness(.95);
 }
 .inspected {
   box-shadow:
@@ -1326,57 +1350,41 @@ main {
   background: #ffedc3;
 }
 .player.turn .domain {
-  color: #ffecad;
-}
-.turn .domain .mon {
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 2px #ffdb84,
-    0 0 9px #ffcd6c;
-}
-.total {
-  gap: 0.7cqw;
-  margin: 0;
-}
-.total .symbol {
-  width: 4.9cqw;
+  color: #fffaf0;
+  background: var(--accent);
 }
 .total .ui {
   width: 3cqw;
-}
-.total em {
-  font-size: 5.1cqw;
+  opacity: .7;
 }
 .resources {
   flex: 1;
   justify-content: space-around;
-  border-radius: 4px;
-  color: #2e2c24;
-  background: #fff5db;
-  box-shadow:
-    inset 0 0 0 1px #ffdda7,
-    0 1px 2px #3b220e4d;
-  padding: 0.75cqw 0.4cqw;
+  padding-block: 0.75cqw;
 }
 .resources span {
-  gap: 0.3cqw;
+  gap: 0.45cqw;
+  justify-content: center;
 }
 .resources .symbol {
   width: 4.65cqw;
   height: auto;
 }
 .resources b {
-  font:
-    700 clamp(12px, 3.8cqw, 19px)/1 Georgia,
-    serif;
+  font: 650 clamp(12px, 3.8cqw, 19px)/1 system-ui;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
 .estate {
+  /* A mat takes about a quarter of the public board. Keep the lamps
+     usable on smaller tablets without crowding the cards on either side. */
+  --matLimit: clamp(50cqw, 192px, 64cqw);
+  --matWidth: clamp(40cqw, var(--matSpace, 60cqw), var(--matLimit));
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) var(--matWidth, 61cqw) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.45fr) var(--matWidth) minmax(0, 1fr);
   padding: 1.15cqw 1.5cqw;
   align-items: center;
-  background: linear-gradient(90deg, #f1e3c5, #fff6df 24% 85%, #f5e7cb);
+  background: #fffaf0;
 }
 .estate .mat {
   z-index: 1;
@@ -1703,7 +1711,7 @@ main {
 .heldLamp .portrait,
 .marketCard .portrait,
 .lampInventory .portrait,
-#tip .portrait {
+#tip .peek .portrait {
   position: absolute;
   left: 0;
   top: 100%;
@@ -1755,6 +1763,16 @@ main {
 .peek .portrait,
 .lampInventory .portrait {
   border-radius: 4px;
+}
+#tip.starterPreview {
+  width: min(208px, 45vw, 59dvh);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: 0 6px 22px #25160855;
+}
+#tip.starterPreview .portrait {
+  border-radius: inherit;
 }
 .lampInventory {
   display: flex;
@@ -1881,12 +1899,6 @@ main {
   padding: 4px;
   margin: 0 0 4px;
 }
-.decision[data-phase='start'] .starter {
-  padding: 1cqw 2cqw;
-}
-.decision[data-phase='start'] .starter .portrait {
-  width: 9.75cqw;
-}
 .guide {
   text-wrap: pretty;
 }
@@ -1996,41 +2008,6 @@ main {
   gap: clamp(4px, 1.8cqw, 8px);
   margin-bottom: 6px;
 }
-.starter {
-  padding: 1.1cqw 2cqw;
-  gap: 3cqw;
-}
-.starter .portrait {
-  width: 10.1cqw;
-  max-width: 38px;
-}
-.starterCopy {
-  gap: 2px;
-  flex: 1;
-}
-.starterCopy strong {
-  font-size: clamp(13px, 4.5cqw, 17px);
-  gap: 8px;
-}
-.starterCopy .num,
-.starterCopy small .num {
-  font-size: clamp(13px, 4.6cqw, 16px);
-}
-.starterCopy small {
-  font-size: 12px;
-  gap: 2px;
-}
-.starterCopy > div {
-  gap: 2.3cqw;
-}
-.starterCopy .symbol {
-  width: clamp(16px, 6.5cqw, 24px);
-  height: auto;
-}
-.starterCopy small .symbol {
-  width: clamp(14px, 5.5cqw, 20px);
-}
-
 .decision[data-phase='move'] .buttons button {
   gap: 4px;
   min-height: 33px;
@@ -2290,13 +2267,13 @@ main {
     --inset: clamp(12px, 1.4vw, 25px);
     --width: min(100vw, 1800px, max(930px, calc(170svh - 198px)));
     max-width: var(--width);
-    --fieldHeight: calc((var(--width) - 2 * var(--inset) - 4px) * 1377 / 4032 + 4px);
+    --fieldHeight: calc((var(--width) - 2 * var(--inset) - 4px) * var(--board-height) / 1900 + 4px);
   }
   .layout {
     row-gap: 3px;
   }
   .player {
-    --matWidth: clamp(40cqw, calc((100svh - var(--fieldHeight) - 115px - 8.6cqw) * 814 / 882), 64cqw);
+    --matSpace: calc((100svh - var(--fieldHeight) - 115px - 8.6cqw) * 814 / 882);
   }
   .decision {
     padding: 2.6cqw 3cqw 0;
@@ -2369,9 +2346,6 @@ main {
   .upgradeGrid {
     flex-shrink: 0;
   }
-  .estate {
-    --matWidth: 60cqw;
-  }
   .guide {
     font-size: 13px;
   }
@@ -2404,6 +2378,7 @@ main {
   .domain {
     justify-self: start;
     gap: 5px;
+    border-radius: 4px;
   }
   .domain .mon {
     width: 18px;
@@ -2437,7 +2412,7 @@ main {
   }
   .resources span {
     flex: 1;
-    min-width: 32px;
+    min-width: 0;
     justify-content: center;
     gap: 2px;
   }
@@ -2451,7 +2426,7 @@ main {
   /* Fixed 3-by-2 touch strip, including empty groups. */
   .estate {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 24px 24px;
+    grid-template-rows: auto 40px 40px;
     grid-template-areas: 'mat' 'hand' 'extras';
     gap: 3px;
     padding: 5px;
@@ -2519,7 +2494,7 @@ main {
   }
 }
 
-@media (min-width: 686px) and (max-width: 1040px) {
+@media (width > 685px) and (max-width: 1040px) {
   .round:has(small) .sep,
   .round:has(small) span {
     display: none;
@@ -2732,6 +2707,20 @@ main {
   }
 }
 @media (min-width: 686px) {
+  @container (min-width: 384px) {
+    .estate {
+      grid-template-columns: minmax(0, 1fr) var(--matWidth) minmax(0, 1fr);
+    }
+  }
+  .estate .convert[data-cmd='exchange']::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, 50% - 18px) 0;
+  }
+  .fan.grouped .cardPile {
+    /* The art occupies 72% of the pile height, above the count and upgrades. */
+    max-width: 112.4cqh;
+  }
   .ribbons {
     container-type: size;
   }
@@ -2743,18 +2732,17 @@ main {
   }
 }
 
-/* The two board rows set the desktop height. Changing the decision never
-   shifts the castle or either estate. Only the list of actions scrolls. */
-@media (min-width: 924px) {
+/* Keep the action rail beside the board on desktop and landscape tablets. */
+@media (min-width: 924px) and (orientation: landscape), (min-width: 1101px) {
   main:has(.liveTable) {
-    --rail: clamp(284px, 24.5vw, 416px);
+    --rail: clamp(300px, 24.5vw, 416px);
     --gap: clamp(9px, 0.9vw, 16px);
     --inset: clamp(9px, 1vw, 18px);
     --castle: min(
       calc(100vw - 2 * var(--inset) - var(--rail) - var(--gap)),
       clamp(740px, 163svh - 146px, 1720px)
     );
-    --fieldHeight: calc((var(--castle) - 4px) * 1377 / 4032 + 4px);
+    --fieldHeight: calc((var(--castle) - 4px) * var(--board-height) / 1900 + 4px);
     max-width: calc(var(--castle) + 2 * var(--inset) + var(--rail) + var(--gap));
     padding-inline: var(--inset);
   }
@@ -2767,18 +2755,14 @@ main {
     grid-column: 1/3;
   }
   .liveTable .player {
-    --matWidth: clamp(
-      40cqw,
-      calc((100svh - var(--fieldHeight) - var(--gap) - 74px - 8.6cqw) * 814 / 882),
-      64cqw
-    );
+    --matSpace: calc((100svh - var(--fieldHeight) - var(--gap) - 74px - 8.6cqw) * 814 / 882);
   }
   .actionPanel {
     grid-column: 3;
     grid-row: 1/3;
     align-self: stretch;
     contain: size;
-    min-height: min(640px, 59vw, 100svh - 74px);
+    min-height: 0;
     container-type: size;
   }
   .zoomed .actionPanel {
@@ -2789,14 +2773,14 @@ main {
 }
 .actionPanel {
   --pad: clamp(11px, 1.05vw, 18px);
-  --edge: #d6bd92;
+  --edge: #d9ded6;
+  --header-fill: #e5eeec;
   display: flex;
   flex-direction: column;
-  border: 1px solid #a68450;
-  border-radius: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
   overflow: hidden;
-  background: linear-gradient(125deg, #fffcf3, #f8efd8 80%);
-  box-shadow: 0 3px 9px #55380e24;
+  background: #fffefa;
   color: var(--ink);
   font-size: clamp(15px, 1.08vw, 17px);
 }
@@ -2808,8 +2792,6 @@ main {
 .lampGain,
 .lampOffer small,
 .advice,
-.openingGains,
-.starter .bonus,
 .gainList,
 .namedGain,
 .colorYield,
@@ -2821,16 +2803,16 @@ main {
   gap: 6px;
 }
 .actionHead {
-  background: linear-gradient(112deg, #142d37, #224653);
-  color: #fff8e4;
+  background: var(--header-fill);
+  color: #183c42;
   padding: 12px var(--pad);
-  border-bottom: 2px solid #c99f5c;
+  border-bottom: 1px solid var(--edge);
   gap: 10px;
   flex: none;
 }
 .actionHead .mon {
   width: 28px;
-  color: #efd398;
+  color: #306163;
 }
 .actionHead h2 {
   font-size: clamp(19px, 6cqw, 23px);
@@ -2839,7 +2821,7 @@ main {
 }
 .actionHead span {
   margin-left: auto;
-  color: #f5d9a3;
+  color: #4b6367;
   font-size: 14px;
   white-space: nowrap;
 }
@@ -2848,7 +2830,7 @@ main {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #b99861 transparent;
+  scrollbar-color: #92aaa3 transparent;
   display: flex;
   flex-direction: column;
   padding: var(--pad);
@@ -2897,9 +2879,9 @@ main {
 .tableTools {
   flex: none;
   border-top: 1px solid var(--edge);
-  background: #eee1c5;
+  background: #f4f6f3;
   padding: 5px 0;
-  color: #534431;
+  color: #42595a;
   gap: 0;
 }
 .tableTools button {
@@ -2907,7 +2889,7 @@ main {
   font-weight: 600;
 }
 .tableTools button + button {
-  border-left: 1px solid #cfb994;
+  border-left: 1px solid var(--edge);
 }
 .tableTools kbd {
   font: 500 12px/1.4 system-ui;
@@ -2923,7 +2905,36 @@ main {
 .recent button:hover {
   color: var(--red);
 }
-.startKeys,
+.startKeys {
+  --card-gap: clamp(8px, 4cqw, 16px);
+  --card-limit: 146px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--card-gap);
+  margin-block: auto;
+}
+.starter {
+  display: block;
+  flex: none;
+  width: min(var(--card-limit), (100% - var(--card-gap)) / 2);
+  border-radius: 5px;
+  box-shadow: 0 2px 5px #3b251f44;
+}
+.starter .portrait {
+  border-radius: inherit;
+}
+.starter:is(:hover, :focus-visible) {
+  outline: 2px solid #c47c1b;
+  outline-offset: 2px;
+  box-shadow: 0 4px 9px #3b251f55;
+}
+@container (max-height: 650px) {
+  .startKeys:has(> :nth-child(3)) {
+    --card-limit: clamp(80px, 32cqh - 65px, 146px);
+  }
+}
 .sideKeys,
 .swapKeys,
 .rewardKeys,
@@ -2933,48 +2944,20 @@ main {
   gap: 9px;
   grid-template-columns: minmax(0, 1fr);
 }
-.actionPanel .starter,
 .quick,
 .sideChoice,
 .pickRow {
-  border-radius: 7px;
-  border: 1px solid #c9a775;
-  box-shadow: 0 2px 3px #6f431211;
-  background: #fffdf6;
-}
-.actionPanel .starter {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 6px 12px;
-  padding: 10px;
-}
-.actionPanel .starter .portrait {
-  width: clamp(42px, 15cqw, 62px);
-  grid-row: 1/3;
-}
-.openingGains {
-  flex-wrap: wrap;
-  gap: 3px 10px;
-  font-size: 15px;
-  align-self: end;
-}
-.starter .bonus {
-  flex-wrap: wrap;
-  color: #754926;
-  font-size: 14px;
-  align-self: start;
-}
-.starter .ui {
-  grid-column: 3;
-  grid-row: 1/3;
+  border-radius: 6px;
+  border: 1px solid #cad6d3;
+  background: #fff;
 }
 .quick:not([aria-pressed='true']):hover,
 .pickRow:enabled:hover,
 .actionKey:hover,
 .shelfCard:hover .lampFace {
-  border-color: #a75f21;
-  background: #ffedc7;
-  box-shadow: inset 0 0 0 1px #d9a45d;
+  border-color: #669691;
+  background: #eff7f4;
+  box-shadow: inset 0 0 0 1px #669691;
 }
 .quick[aria-pressed='true'] {
   background: var(--indigo);
@@ -2995,6 +2978,7 @@ main {
   clip-path: polygon(0 50%, 25% 1%, 75% 1%, 100% 50%, 75% 98%, 25% 98%);
 }
 .mapTools {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3007,6 +2991,14 @@ main {
   font-size: 14px;
 }
 .tableTools .compactShelf {
+  display: none;
+}
+.lampDecision {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+.sideEffect {
   display: none;
 }
 .placeStep {
@@ -3033,26 +3025,7 @@ main {
   font-size: 14px;
   color: #6d604b;
 }
-.spotNumber {
-  position: absolute;
-  display: grid;
-  place-items: center;
-  width: 1.48em;
-  height: 1.48em;
-  font: 750 clamp(11px, 1.42cqw, 21px)/1 system-ui;
-  font-variant-numeric: tabular-nums;
-  background: #143848;
-  color: #fff8e3;
-  border: 1px solid #ffdf97;
-  border-radius: 50%;
-  box-shadow: 0 1px 3px #271a0ab3;
-}
-.board .spotNumber {
-  top: 0;
-  left: 0;
-  transform: translate(-42%, -56%);
-}
-.board .spot:has(.spotNumber):after {
+.board .spot:after {
   content: none;
 }
 .slotKeys {
@@ -3074,12 +3047,12 @@ main {
   z-index: 0;
   width: 100%;
   height: 100%;
-  opacity: .74;
+  opacity: 0.74;
   pointer-events: none;
 }
 .mapTile,
 .mapDeck {
-  opacity: .76;
+  opacity: 0.76;
   pointer-events: none;
 }
 .slotScene .art {
@@ -3097,20 +3070,15 @@ main {
   position: relative;
   display: grid;
   place-items: center;
-  width: 12cqw;
-  height: 12cqw;
+  width: 8.6cqw;
+  height: 8.6cqw;
   border: 1.5px solid #925e21;
   border-radius: 50%;
   background: #fffcf2;
   box-shadow: 0 1px 4px #3a231777;
 }
 .mapLamp .lantern {
-  width: 7.15cqw;
-}
-.mapLamp .spotNumber {
-  top: -19%;
-  left: -32%;
-  font-size: clamp(13px, 4.8cqw, 16px);
+  width: 5.3cqw;
 }
 .slotKey:disabled {
   opacity: 0.65;
@@ -3118,6 +3086,7 @@ main {
 }
 .slotKey:enabled:hover .mapLamp,
 .slotKey.previewing .mapLamp,
+.slotKey.suggested .mapLamp,
 .slotKey[aria-pressed='true'] .mapLamp {
   background: #ffe8a6;
   outline: 3px solid #d58619;
@@ -3129,17 +3098,11 @@ main {
   outline: 3px solid #e5a139;
   outline-offset: 1px;
 }
-.board .spot:is(.previewing, .chosen, .suggested) .spotNumber,
-.slotKey:is(.previewing, .suggested, [aria-pressed='true']) .spotNumber {
-  background: #aa3923;
-  transform-origin: bottom right;
-  scale: 1.13;
-}
 .landing {
   padding: 11px 12px;
-  background: #f4e9d1;
-  border-radius: 7px;
-  color: #53432b;
+  background: #f3f6f3;
+  border-radius: 6px;
+  color: #354a44;
   text-align: left;
   line-height: 1.5;
 }
@@ -3201,6 +3164,7 @@ main {
 .nextSide b {
   color: var(--ink);
 }
+.nextSide .art { display: none; }
 .lampKeys {
   display: flex;
   gap: 8px;
@@ -3266,8 +3230,7 @@ main {
   clip-path: polygon(0 50%, 25% 1%, 75% 1%, 100% 50%, 75% 98%, 25% 98%);
 }
 .actionKey em,
-.prompt > em,
-.pickPrice em {
+.prompt > em {
   color: #98361d;
   font-style: normal;
   font-size: 14px;
@@ -3278,8 +3241,8 @@ main {
   text-align: right;
 }
 .prompt .limited {
-  background: #f3ebda;
-  color: #6c6557;
+  background: #f5f5f1;
+  color: #65716f;
 }
 .wellKey {
   white-space: nowrap;
@@ -3288,7 +3251,7 @@ main {
   font-weight: 600;
   background: #e0edec;
   color: #245568;
-  border-left: 1px solid #aeaa8b;
+  border-left: 1px solid #cad6d3;
   border-radius: 0 6px 6px 0;
 }
 .wellKey:hover {
@@ -3323,21 +3286,64 @@ main {
   color: #4a3b2a;
   text-align: center;
 }
-.scrollCard .art {
+.scrollCard .scrollFace {
   width: min(65%, 200px);
   box-shadow: var(--shadow);
 }
-.turnChanges {
-  line-height: 1.9;
-  color: #466146;
+.turnSteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+}
+.turnSteps li {
+  position: relative;
+  padding: 10px 0 10px 30px;
+  line-height: 1.55;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.turnSteps li + li {
+  border-top: 1px solid #e8e1d5;
+}
+.turnSteps li::before {
+  counter-increment: step;
+  content: counter(step);
+  background: #e7f0f0;
+  color: #204955;
+  position: absolute;
+  left: 0;
+  top: 11px;
+  border-radius: 50%;
+  font: 600 13px/21px system-ui;
+  width: 21px;
+  text-align: center;
+}
+.turnSteps small,
+.recent small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  margin-top: 2px;
+  color: #465d5c;
+}
+.actionPanel[data-phase='finish'] .actionFoot {
+  flex-direction: column;
+  align-items: stretch;
+}
+.actionPanel[data-phase='finish'] .secondary[data-cmd='exchange'] {
+  border: 0;
+  background: none;
+  color: var(--indigo);
+  min-height: 35px;
 }
 .payKeys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(30%, 80px), 1fr));
+  gap: 5px;
 }
-.payKeys button {
-  flex: 1 1 auto;
+.payKeys:has(.num:nth-child(3)) {
+  grid-template-columns: repeat(auto-fit, minmax(max(30%, 113px), 1fr));
 }
 .pickRow {
   display: grid;
@@ -3348,74 +3354,17 @@ main {
   min-height: 66px;
 }
 .pickRow:disabled {
-  background: #f0e9d8;
-  color: #6e624f;
+  background: #f5f5f1;
+  color: #64716e;
   box-shadow: none;
-  border-color: #d2c4a8;
+  border-color: #e3e5de;
   opacity: 1;
 }
-.pickRow:disabled .pickArt {
-  opacity: 0.65;
-}
-.pickArt .art {
-  width: 43px;
-}
-.pickArt .influence,
-.pickArt .train {
-  width: clamp(60px, 20cqw, 86px);
-}
-.pickDetail small,
-.recentMove small {
+.pickDetail small {
   display: block;
   color: #685537;
   font-size: 14px;
   margin-top: 3px;
-}
-.pickPrice {
-  display: grid;
-  gap: 3px;
-  justify-items: end;
-  font-size: 13px;
-  color: var(--red);
-  max-width: 90px;
-}
-.pickPrice .cost {
-  color: var(--ink);
-}
-.pickPrice .cost + .ui {
-  display: none;
-}
-.pickRow:has(.influence) {
-  grid-template-columns: auto minmax(0, 1fr);
-  row-gap: 2px;
-}
-.pickRow:has(.influence) .pickArt {
-  grid-row: 1/4;
-}
-.pickRow:has(.influence) .pickDetail {
-  display: contents;
-}
-.pickRow:has(.influence) small {
-  grid-column: 2;
-}
-.pickRow:has(.influence) .pickPrice {
-  grid-column: 2;
-  grid-row: 2;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 3px 6px;
-  max-width: none;
-}
-.pickRow:has(.influence) .cost {
-  text-align: left;
-  color: #714924;
-}
-.pickRow:has(.influence) .pickPrice > .ui {
-  display: none;
-}
-.pickPrice .cost {
-  text-wrap: balance;
 }
 .lampFace {
   display: block;
@@ -3461,7 +3410,7 @@ main {
   margin-top: auto;
   border-top: 1px solid var(--edge);
   padding: 8px var(--pad) 12px;
-  background: #efe1c452;
+  background: #fafaf6;
   flex: none;
 }
 .shelfTitle,
@@ -3491,6 +3440,9 @@ main {
   gap: 4px;
   font-size: 14px;
 }
+.shelfCard .namedGain {
+  display: none;
+}
 .emptyOffer {
   align-content: center;
   text-align: center;
@@ -3515,49 +3467,31 @@ main {
   overflow: hidden;
   margin: 0 var(--pad);
 }
-.recent button,
-.recentMove {
+.recent button {
   display: none;
+  margin: 0;
+  border-top: 1px solid #e3dbc9;
+  font: 14px/1.5 system-ui;
+  text-align: left;
+  padding-block: 10px;
+  gap: 9px;
+  align-items: baseline;
 }
-@container recent (min-height: 100px) {
+.recent button > span:first-child {
+  white-space: nowrap;
+  color: var(--dim);
+}
+.recent button > span:nth-child(2) {
+  flex: 1;
+}
+.recent button .ui {
+  flex: none;
+  align-self: center;
+}
+@container recent (min-height: 112px) {
   .recent button {
     display: flex;
-    font-size: 15px;
-    margin-bottom: 2px;
-    border-top: 1px solid var(--edge);
   }
-  .recentMove:nth-child(2) {
-    display: flex;
-  }
-}
-@container recent (min-height: 161px) {
-  .recentMove:nth-child(3) {
-    display: flex;
-  }
-}
-@container recent (min-height: 218px) {
-  .recentMove:nth-child(4) {
-    display: flex;
-  }
-}
-.recentMove {
-  gap: 10px;
-  padding-block: 6px;
-  font-size: 14px;
-}
-.recentMove b {
-  flex: none;
-  color: var(--accent);
-}
-.recentMove span,
-.recentMove small {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.recentMove small {
-  color: #3b6a55;
-  font-size: 13px;
 }
 /* Keep the available actions ahead of the passive market on short tables. */
 @container (max-height: 780px) {
@@ -3582,7 +3516,6 @@ main {
   .actionHead {
     padding-block: 8px;
   }
-  .actionPanel .starter,
   .lampOffer {
     padding-block: 6px;
   }
@@ -3611,6 +3544,9 @@ main {
   .locked .tableTools .compactShelf {
     display: inline-flex;
   }
+  .locked .tableTools {
+    margin-top: auto;
+  }
   .placing .prompt {
     gap: 6px;
   }
@@ -3631,17 +3567,38 @@ main {
     min-height: 37px;
   }
 }
-@container (max-width: 305px) {
-  .actionPanel .starter {
-    gap: 6px;
-    padding-inline: 7px;
+/* A short action column shares the estates' bottom edge. After selecting
+   a spot, keep the placement buttons in view and use the castle above. */
+@container (max-height: 560px) {
+  .locked .slotKeys,
+  .lampShelf,
+  .tableTools kbd {
+    display: none;
   }
-  .openingGains {
-    gap: 3px 8px;
-    font-size: 14px;
+  .tableTools {
+    margin-top: auto;
+  }
+  .tableTools .compactShelf {
+    display: inline-flex;
+  }
+  .placing .slotKeys {
+    max-width: min(100%, 100cqh - 215px);
+  }
+  .placing .colorYield {
+    margin-top: 4px;
+  }
+  .prompt:has(.sideKeys) {
+    gap: 6px;
+  }
+  .actionKey {
+    min-height: 64px;
+    padding-block: 6px;
   }
 }
-@media (max-width: 923px) {
+/* A portrait iPad Pro is wide enough to fit the desktop columns, but the
+   board and controls are easier to read stacked in this orientation. */
+@media (max-width: 923px), (max-width: 1100px) and (orientation: portrait),
+  (max-width: 1023px) and (max-height: 540px) {
   .liveTable {
     row-gap: 7px;
   }
@@ -3673,24 +3630,25 @@ main {
     container-type: normal;
     grid-column: 1/-1;
   }
-  .waitingTurn .recentMove:nth-child(2) {
+  .waitingTurn .recent button {
     display: flex;
   }
   .tableTools {
     grid-column: 2;
     grid-row: 1;
-    background: #224653;
-    color: #fff8e4;
+    background: var(--header-fill);
+    color: #28505a;
     border: none;
-    border-bottom: 2px solid #c99f5c;
+    border-bottom: 1px solid var(--edge);
     padding: 0;
     font-size: 14px;
   }
   .tableTools button {
+    min-height: 43px;
     padding-inline: 8px;
   }
   .tableTools button:enabled:hover {
-    color: #ffdf9e;
+    color: #19464d;
   }
   .prompt,
   .actionFoot,
@@ -3712,26 +3670,11 @@ main {
   .actionPanel[data-phase='start'] .prompt {
     max-height: none;
   }
-  .startKeys .starter {
-    gap: 4px 9px;
-    padding: 6px 9px;
-  }
-  .startKeys .starter .portrait {
-    width: 37px;
-  }
-  .openingGains {
-    font-size: 14px;
-    gap: 3px 8px;
-  }
-  .starter .symbol {
-    width: 16px;
-    height: auto;
-  }
   .shelfTitle,
   .actionPanel .primary,
   .actionPanel .secondary,
   .actionPanel .quick {
-    min-height: 40px;
+    min-height: 44px;
     font-size: 14px;
   }
   .lampShelf {
@@ -3765,11 +3708,7 @@ main {
     font-size: 12px;
   }
   .slotKeys {
-    max-width: 295px;
-  }
-  .board .spotNumber {
-    font-size: clamp(9px, 2.4cqw, 12px);
-    transform: translate(-40%, -66%);
+    max-width: 306px;
   }
   .actionPanel .lampKey {
     font-size: 16px;
@@ -3801,6 +3740,12 @@ main {
   .rewardKeys {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .rewardKeys .quick:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .rewardKeys .quick:last-child:nth-child(3n+1) {
+    grid-column: 1/-1;
+  }
   .rewardKeys .quick {
     padding-inline: 3px;
     gap: 3px;
@@ -3812,5 +3757,2696 @@ main {
   }
   .actionKey .act {
     width: 42px;
+  }
+}
+
+@container (max-width: 330px) {
+  .mapTools {
+    gap: 2px;
+  }
+  .mapTools .secondary .symbol,
+  .cancelSpot .ui {
+    display: none;
+  }
+  .placeStep b {
+    font-size: 15px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 1100px) {
+  button {
+    touch-action: manipulation;
+  }
+  dialog {
+    overscroll-behavior: contain;
+  }
+  .modalHead {
+    padding: 5px 8px 5px 15px;
+  }
+  .modalHead button,
+  .entry [data-cmd^='inspect|'],
+  .gear {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  select,
+  input:not([type='checkbox']) {
+    font-size: 16px;
+    min-height: 44px;
+  }
+  .actionKey .sideEffect {
+    display: block;
+    grid-column: 1/-1;
+    font-size: 13px;
+    color: #625239;
+    border-top: 1px solid #e6dcc7;
+    padding-top: 4px;
+    width: 100%;
+    line-height: 1.5;
+  }
+  .actionPanel .mapTools .secondary,
+  .cancelSpot {
+    min-height: 40px;
+    margin-block: 0;
+  }
+  .toptools,
+  nav {
+    gap: 0;
+  }
+  nav button {
+    min-width: 40px;
+  }
+  .toptools .primary {
+    min-height: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .keyboardHelp,
+  .tableTools kbd {
+    display: none;
+  }
+}
+@media (width > 685px) and (max-width: 1100px) {
+  .topbar {
+    gap: 5px;
+  }
+  nav button span {
+    display: none;
+  }
+  .playerTop {
+    min-height: 42px;
+  }
+  .resources .symbol {
+    width: max(15px, 4cqw);
+  }
+  .resources b {
+    font-size: max(14px, 3.35cqw);
+  }
+}
+
+/* Portrait tablets: compare the map and rewards without pushing the estates
+   below the fold. Keep the map in the same column when a spot is selected. */
+@media (min-width: 686px) and (max-width: 1100px) and (orientation: portrait) {
+  .liveTable .actionPanel {
+    --pad: 12px;
+    align-content: start;
+  }
+  .actionHead span {
+    display: inline;
+    margin-right: 12px;
+  }
+  .actionPanel .prompt {
+    font-size: 15px;
+  }
+  .placing .prompt {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    gap: 8px 16px;
+  }
+  .placing .prompt > :is(.placeStep, .advice) {
+    grid-column: 1/-1;
+  }
+  .placing .slotKeys {
+    width: 100%;
+    max-width: 400px;
+    justify-self: center;
+  }
+  .lampDecision {
+    justify-content: center;
+  }
+  .landing,
+  .nextSide {
+    font-size: 15px;
+  }
+  .colorYield {
+    margin-block: 12px;
+  }
+  .sideKeys:has(.sideChoice + .sideChoice),
+  .pickList:not(:has(.lampOffer)):has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pickList:has(.lampOffer) {
+    grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  }
+  .lampOffer {
+    grid-template-columns: auto 1fr;
+    gap: 9px;
+    padding: 10px;
+  }
+  .lampOffer .ui {
+    display: none;
+  }
+  .lampOffer .lampFace {
+    width: min(10vw, 98px);
+  }
+  .lampShelf {
+    gap: 25px;
+  }
+  .shelfCard {
+    flex-direction: row;
+    gap: 10px;
+  }
+  .shelfCard > span:last-child {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .actionPanel[data-phase='finish'] .actionFoot {
+    flex-direction: row;
+  }
+  .scrollCard {
+    grid-template-columns: auto 1fr;
+    text-align: left;
+    justify-items: start;
+    align-content: center;
+    gap: 5px 16px;
+  }
+  .scrollCard .scrollFace {
+    grid-row: span 2;
+    width: 130px;
+  }
+  .scrollCard b {
+    align-self: end;
+  }
+  .scrollCard span {
+    align-self: start;
+  }
+}
+
+/* Narrow phones: use the real player counters so gains, costs and score
+   changes stay visible above the decision, without duplicating controls. */
+@media (max-width: 559px), (max-width: 685px) and (orientation: portrait) {
+  .topbar {
+    padding-top: 1px;
+  }
+  nav {
+    height: 40px;
+    justify-content: space-between;
+  }
+  nav button {
+    font-size: clamp(11px, 3vw, 13px);
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+  }
+  nav .boardTool {
+    flex: 0 0 38px;
+  }
+  .toptools .primary {
+    min-height: 34px;
+    padding: 4px 6px;
+  }
+  .liveTable {
+    gap: 5px;
+  }
+  .liveTable .field {
+    grid-row: 1;
+  }
+  .liveTable .player {
+    display: contents;
+  }
+  .liveTable .playerTop {
+    grid-column: 1/-1;
+    display: flex;
+    border-radius: 6px;
+    border: 0;
+    box-shadow: inset 0 0 0 1px #ded7c7;
+    gap: 3px;
+    padding: 2px 4px 2px 0;
+  }
+  .liveTable .red .playerTop {
+    grid-row: 2;
+  }
+  .liveTable .blue .playerTop {
+    grid-row: 3;
+  }
+  .liveTable .actionPanel {
+    grid-row: 4;
+  }
+  .liveTable .estate {
+    grid-row: 5;
+    border: 1px solid #d3d9d4;
+    border-top: 2px solid var(--accent);
+    border-radius: 7px;
+    grid-template-rows: auto auto 40px 40px;
+    grid-template-areas: 'owner' 'mat' 'hand' 'extras';
+  }
+  .liveTable .estate::before {
+    content: attr(data-name) '的领地';
+    grid-area: owner;
+    color: var(--deep);
+    font: 700 14px/1.5 var(--serif);
+    text-align: center;
+  }
+  .liveTable .domain,
+  .liveTable .total {
+    min-width: 44px;
+    min-height: 36px;
+    justify-content: center;
+  }
+  .liveTable .domain {
+    /* Keep both ledgers aligned when one player has a shorter name. */
+    min-width: clamp(65px, 16vw, 72px);
+    gap: 3px;
+    border-radius: 6px 0 0 6px;
+    padding-inline: clamp(4px, 1.3vw, 8px);
+  }
+  .liveTable .total {
+    min-width: clamp(44px, 13vw, 61px);
+    gap: 2px;
+    padding-inline-start: 4px;
+  }
+  .liveTable .total em {
+    font-size: clamp(15px, 4.4vw, 20px);
+  }
+  .liveTable .total .symbol {
+    width: clamp(15px, 4.8vw, 22px);
+  }
+  .liveTable :is(.domain small, .total .ui) {
+    display: none;
+  }
+  .liveTable .domain b {
+    font: 700 13px/1.2 system-ui;
+    letter-spacing: 0;
+  }
+  .liveTable .resources {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    flex: 1;
+    min-width: 0;
+    padding: 1px;
+  }
+  .liveTable .resources span {
+    min-height: 28px;
+    gap: 2px;
+  }
+  .liveTable .resources .symbol {
+    width: clamp(14px, 4.4vw, 21px);
+  }
+  .liveTable .resources b {
+    font-size: clamp(13px, 3.8vw, 17px);
+  }
+  .liveTable .playerTop .counterPick {
+    outline: none;
+    box-shadow: inset 0 0 0 1px #ba8027;
+    min-height: 34px;
+    gap: 2px;
+  }
+  .liveTable .resources .counterPick { width: 100%; }
+  .actionHead {
+    padding-inline: 9px 0;
+  }
+  .placing.locked .lampShelf {
+    display: none;
+  }
+  .tableTools button {
+    white-space: nowrap;
+    flex: 0 0 auto;
+    padding-inline: 7px;
+  }
+  .locked .tableTools button .ui {
+    display: none;
+  }
+  .placing.locked .tableTools .compactShelf {
+    display: flex;
+  }
+  .placing .colorYield {
+    margin-top: 6px;
+  }
+  .actionPanel .slotKeys {
+    max-width: 300px;
+  }
+  .lampDecision {
+    gap: 6px;
+  }
+  .placing .mapTools .secondary,
+  .cancelSpot {
+    min-height: 40px;
+    margin: 0;
+  }
+  .rewardKeys .quick {
+    font-size: 13px;
+    padding-inline: 1px;
+    letter-spacing: 0;
+  }
+  .rewardKeys .symbol {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-width: 365px) {
+  .topbar {
+    column-gap: 3px;
+    padding-inline: 5px;
+  }
+  nav button:not(.boardTool) .ui {
+    display: block;
+  }
+  nav button span,
+  .actionHead .mon,
+  .tableTools button .ui {
+    display: none;
+  }
+  .liveTable .domain .mon { width: 15px; }
+  .liveTable .domain { min-width: 61px; }
+  .liveTable .total { min-width: 42px; }
+  .liveTable .resources span {
+    gap: 1px;
+  }
+  .round {
+    gap: 2px;
+  }
+  .toptools .primary {
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 349px) {
+  .liveTable .domain .mon { display: none; }
+  .liveTable .domain { min-width: 44px; }
+}
+
+/* Split just past the right-hand path. Both windows crop the same height
+   and keep the original coordinates for the art and the clickable overlays. */
+@media (max-width: 685px) and (orientation: portrait),
+  (min-width: 1024px) and (min-height: 620px) and (orientation: landscape) {
+  body:not(.zoomed) .liveTable :is(.field, .board, .boardScene) {
+    display: contents;
+    --region-display: block;
+  }
+  body:not(.zoomed) .liveTable :is(.castleWindow, .areasWindow) {
+    min-width: 0;
+    border-radius: 7px;
+    box-shadow: 0 0 0 1px #cfd7d1;
+  }
+  body:not(.zoomed) :is(.castleWindow, .areasWindow) {
+    display: var(--region-display, contents);
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1317 / var(--board-height);
+  }
+  body:not(.zoomed) .boardPlane {
+    display: var(--region-display, contents);
+    position: absolute;
+    inset: auto auto 0 0;
+    isolation: isolate;
+    container-type: inline-size;
+    width: calc(100% * 1900 / 1317);
+    height: calc(100% * 649 / var(--board-height));
+    background: linear-gradient(#285682 8%, #376690 27%, #648fae 46%, #c6d2da 63%);
+  }
+  body:not(.zoomed) .areasWindow {
+    aspect-ratio: 583 / var(--board-height);
+  }
+  body:not(.zoomed) .areasWindow .original {
+    display: var(--region-display, none);
+  }
+  body:not(.zoomed) .areasWindow .boardPlane {
+    inset: auto 0 0 auto;
+    width: calc(100% * 1900 / 583);
+  }
+  body:not(.zoomed) .placing .slotKeys {
+    display: none;
+  }
+  body:not(.zoomed) .board .spot.legal::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(44px, 10cqw);
+    aspect-ratio: 1;
+  }
+  /* The castle replaces the inset here. Match its lamp colours and keep
+     the small stacked discs below each lamp visible. */
+  body:not(.zoomed) .board .spot.legal {
+    border-radius: 50%;
+  }
+  body:not(.zoomed) .spot > .lantern {
+    display: block;
+    position: absolute;
+    inset: -5%;
+    width: 110%;
+    height: 110%;
+    border-radius: 50%;
+    padding: 12%;
+    background: #fffdf2;
+    box-shadow: 0 0 0 1.5px #794c20, 0 2px 4px #1713198c;
+  }
+  body:not(.zoomed) .spot:is(.chosen, .suggested, .previewing) > .lantern {
+    background: #ffe8a6;
+    box-shadow: 0 0 0 2px #f4a62c, 0 0 0 3px #81451b;
+  }
+  body:not(.zoomed) .spot.legal .pile {
+    top: 109%;
+  }
+}
+@media (max-width: 685px) and (orientation: portrait) {
+  body:not(.zoomed) .layout:not(.liveTable) .board {
+    aspect-ratio: auto;
+    background: #fffaf0;
+  }
+  body:not(.zoomed) .layout:not(.liveTable) .boardScene {
+    display: contents;
+    --region-display: block;
+  }
+  body:not(.zoomed) .layout:not(.liveTable) .areasWindow {
+    margin-top: 3px;
+  }
+  /* Keep both board crops at the same scale, with two equal player columns. */
+  body:not(.zoomed) .liveTable {
+    container-type: inline-size;
+  }
+  body:not(.zoomed) .tableSurface {
+    display: grid;
+    grid-area: 4 / 1 / 5 / -1;
+  }
+  body:not(.zoomed) .tableSurface .actionPanel {
+    display: contents;
+  }
+  body:not(.zoomed) .tableSurface :is(.turnChoices, .tableExtras) {
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 7px;
+    box-shadow: 0 0 0 1px #cfd7d1;
+  }
+  body:not(.zoomed) .tableSurface .castleWindow {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  body:not(.zoomed) .tableSurface .areasWindow {
+    grid-area: 2 / 1;
+    margin: 0;
+  }
+  body:not(.zoomed) .turnChoices {
+    grid-area: 2 / 2 / 4 / 3;
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    container-type: inline-size;
+    contain: size;
+    min-height: clamp(310px, 77vw, 385px);
+    background: #fffefa;
+  }
+  body:not(.zoomed) .tableExtras {
+    grid-area: 3 / 1;
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    background: #fafaf6;
+  }
+  body:not(.zoomed) .tableExtras .tableTools {
+    order: -1;
+  }
+  body:not(.zoomed) .tableExtras .tableTools button {
+    flex: 1;
+    padding: 0 3px;
+    gap: 3px;
+  }
+  body:not(.zoomed) .tableExtras .tableTools .compactShelf {
+    display: none;
+  }
+  body:not(.zoomed) .tableExtras .offerNote {
+    display: grid;
+    padding: 8px;
+    gap: 5px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #634926;
+  }
+  body:not(.zoomed) .tableExtras .lampShelf {
+    display: block;
+    padding: 0 5px 6px;
+    border-top: 0;
+  }
+  body:not(.zoomed) .tableExtras .shelfTitle {
+    flex-direction: row;
+    width: 100%;
+    gap: 2px;
+    font-size: 14px;
+    justify-content: space-between;
+    min-height: 36px;
+  }
+  body:not(.zoomed) .tableExtras .shelfCards {
+    display: grid;
+    gap: 4px;
+  }
+  body:not(.zoomed) .tableExtras .shelfCard > span:last-child {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  body:not(.zoomed) .tableExtras .shelfCard .num {
+    gap: 1px;
+  }
+  body:not(.zoomed) .tableExtras .shelfCard .symbol {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+@container (max-width: 185px) {
+  .turnChoices .colorYield .lantern,
+  .turnChoices .lampKeys .lampKey .lantern,
+  .turnChoices .actionFoot button .symbol,
+  .tableExtras .tableTools button .ui {
+    display: none;
+  }
+}
+
+/* The portrait action column is 155–355 px wide. Keep the main choices
+   and the footer separate, so a long list scrolls without hiding Back. */
+@media (max-width: 685px) and (orientation: portrait) {
+  body:not(.zoomed) .turnChoices {
+    --pad: 6px;
+    /* Fit two rows inside the remaining space below the action header. */
+    & .prompt:has(.startKeys) {
+      container-type: size;
+    }
+    & .startKeys:has(> :nth-child(3)) {
+      --card-limit: calc((100cqh - var(--card-gap)) * 0.32 - 1px);
+    }
+    & .actionHead {
+      padding: 7px 8px;
+      min-height: 39px;
+    }
+    & .actionHead h2 {
+      font-size: 16px;
+    }
+    & .prompt {
+      min-height: 0;
+      max-height: none;
+      flex: 1 1 auto;
+      gap: 6px;
+      font-size: 14px;
+    }
+    & .actionFoot {
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    & .actionFoot button {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 43px;
+      padding: 5px 1px;
+      gap: 2px;
+      font-size: 13px;
+    }
+    & .actionFoot .primary {
+      font-size: 16px;
+    }
+    & .panelNote, & .landing {
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    & .landing {
+      padding: 7px;
+    }
+    & .placeStep {
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1px 6px;
+      text-align: center;
+    }
+    & .placeStep span, & .nextSide {
+      font-size: 13px;
+    }
+    & .nextSide {
+      display: block;
+    }
+    & .nextSide b {
+      margin-inline: 4px;
+    }
+    & .gainList, & .colorYield {
+      gap: 3px 5px;
+    }
+    & .gainList {
+      margin-left: 0;
+    }
+    & .namedGain {
+      font-size: 13px;
+      gap: 2px;
+    }
+    & .namedGain .symbol {
+      width: 16px;
+      height: 16px;
+    }
+    & .immediate .gainList {
+      line-height: 1.4;
+    }
+    & .lampKeys {
+      gap: 4px;
+    }
+    & .lampKey {
+      padding: 5px 2px;
+      font-size: 14px;
+      gap: 3px;
+    }
+    & .lampKey .lantern {
+      width: 18px;
+    }
+    & .lampKey small {
+      font-size: 12px;
+    }
+    & :is(.rewardKeys, .swapKeys) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+    }
+    & .rewardKeys .quick:last-child:nth-child(even) {
+      grid-column: auto;
+    }
+    & .rewardKeys .quick:last-child:nth-child(odd) {
+      grid-column: 1/-1;
+    }
+    & .rewardKeys .quick {
+      min-height: 44px;
+      padding-block: 3px;
+    }
+    & .lightKey {
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 6px;
+    }
+    & .pickRow {
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 3px 6px;
+      padding: 6px;
+    }
+    & .pickRow.lampOffer .ui {
+      display: none;
+    }
+    & .lampOffer {
+      grid-template-columns: 30% minmax(0, 1fr);
+      min-height: 62px;
+      padding: 4px;
+    }
+    & .prompt:has(.lampOffer) .panelNote,
+    & .lampGain .gainPrefix {
+      display: none;
+    }
+    & .pickList:has(.lampOffer) {
+      gap: 6px;
+      flex: 1;
+      grid-auto-rows: minmax(62px, 1fr);
+    }
+    & .lampGain {
+      margin-top: 2px;
+      font-size: 13px;
+      gap: 3px;
+    }
+    & .lampGain .symbol {
+      width: 17px;
+      height: 17px;
+    }
+    & .pickDetail small {
+      font-size: 13px;
+    }
+    & .sideKeys {
+      order: -1;
+      gap: 6px;
+    }
+    & .actionKey {
+      gap: 3px 5px;
+      padding: 5px;
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    & .actionKey .art {
+      grid-row: auto;
+      width: 30px;
+    }
+    & .actionKey :is(.sideDetail, em) {
+      grid-column: 1/-1;
+      font-size: 13px;
+    }
+    & .actionName {
+      flex-wrap: wrap;
+      gap: 2px 4px;
+    }
+    & .wellKey {
+      flex: none;
+      width: 48px;
+      font-size: 13px;
+      padding: 0 2px;
+    }
+    & .turnSteps li {
+      padding-block: 6px;
+      padding-left: 25px;
+      font-size: 13px;
+    }
+  }
+  body:not(.zoomed) .placing .placeStep .selectPrompt {
+    display: none;
+  }
+  body:not(.zoomed) .placing:not(.locked) .colorYield {
+    padding-block: clamp(1px, 12cqw - 20px, 5px);
+    border-top: 1px solid #dfceaf;
+  }
+  body:not(.zoomed) .placing.locked .turnChoices {
+    contain: inline-size;
+  }
+  body:not(.zoomed) .placing.locked :is(.lampDecision, .landing) {
+    flex: 1 0 auto;
+  }
+  body:not(.zoomed) .placing.locked .placeStep b {
+    display: none;
+  }
+  body:not(.zoomed) .placing.locked .mapTools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  body:not(.zoomed) .placing.locked .cancelSpot {
+    margin-left: auto;
+  }
+  body:not(.zoomed) .waitingTurn .prompt:empty {
+    display: none;
+  }
+}
+
+/* Desktop: keep the public board in one row, with the two estates and
+   the current decision in the row below. */
+@media (min-width: 1024px) and (min-height: 620px) and (orientation: landscape) {
+  body:not(.zoomed) main:has(.liveTable) {
+    --gap: clamp(8px, 0.75vw, 14px);
+    --boardSpace: calc(100svh - 74px - var(--gap));
+    /* Scale both crops together. Leave room for the mats and the action
+       buttons even when the window is short relative to its width. */
+    --fieldHeight: min(
+      calc((100vw - 2 * var(--inset) - var(--gap)) * var(--board-height) / 1900),
+      calc(var(--boardSpace) * 0.62),
+      calc(var(--boardSpace) - 230px)
+    );
+    --castle: calc(var(--fieldHeight) * 1317 / var(--board-height));
+    --rail: calc(var(--fieldHeight) * 583 / var(--board-height));
+    --rowHead: max(42px, (var(--castle) - var(--gap)) * 0.034);
+  }
+  body:not(.zoomed) .liveTable {
+    & .castleWindow {
+      grid-area: 1 / 1 / 2 / 3;
+    }
+    & .areasWindow {
+      grid-area: 1 / 3;
+      width: 100%;
+    }
+    & .player {
+      grid-row: 2;
+      --matSpace: calc((var(--boardSpace) - var(--fieldHeight) - var(--rowHead) - 1.8cqw) * 814 / 882);
+    }
+    & .playerTop, & .actionHead {
+      min-height: var(--rowHead);
+    }
+    & .resources .symbol {
+      width: max(16px, 4.2cqw);
+    }
+    & .resources b {
+      font-size: clamp(14px, 3.5cqw, 19px);
+    }
+    & .actionPanel {
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      --pad: 9px;
+      font-size: 15px;
+      container-name: desktop-actions;
+    }
+    & .actionHead {
+      padding: 6px 0 6px var(--pad);
+      gap: 6px;
+    }
+    & .actionHead h2 {
+      font-size: clamp(16px, 5cqw, 20px);
+      letter-spacing: 0;
+    }
+    & .actionHead .mon {
+      width: 22px;
+    }
+    & .actionHead span,
+    & .recent,
+    & .tableTools kbd,
+    & .lampShelf {
+      display: none;
+    }
+    & .tableTools {
+      grid-area: 1 / 2;
+      margin: 0;
+      padding: 0;
+      background: var(--header-fill);
+      color: #28505a;
+      border: 0;
+      border-bottom: 1px solid var(--edge);
+    }
+    & .tableTools button {
+      display: inline-flex;
+      flex: none;
+      font-size: 14px;
+      min-height: 40px;
+      padding-inline: clamp(6px, 2.1cqw, 11px);
+      gap: 4px;
+    }
+    & .tableTools button:enabled:hover {
+      color: #19464d;
+    }
+    & .prompt, & .actionFoot {
+      grid-column: 1/-1;
+      gap: 6px;
+    }
+    & .actionFoot {
+      grid-row: 3;
+      flex-direction: row;
+      padding-bottom: 7px;
+    }
+    & .actionFoot button {
+      min-height: 37px;
+      padding-block: 4px;
+    }
+    & .waitingTurn .recent {
+      display: block;
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    & .startKeys {
+      --card-limit: min(146px, (100cqh - 64px) * 0.64);
+      --card-gap: clamp(8px, 3cqw, 14px);
+    }
+    & .startKeys:has(> :nth-child(3)) {
+      --card-limit: min((100% - 2 * var(--card-gap)) / 3, (100cqh - 64px) * 0.64);
+    }
+    & .panelNote, & .landing {
+      font-size: 14px;
+    }
+    & .prompt:has(.sideKeys) .panelNote:not(:has(.advice)),
+    & [data-phase='well'] .prompt:has(.rewardKeys) .panelNote:not(:has(.advice)),
+    & .locked .lampDecision .placeStep,
+    & .locked .landingSpot {
+      display: none;
+    }
+    & .locked .lampDecision {
+      min-height: 0;
+      flex: 1 1 auto;
+      justify-content: space-between;
+    }
+    & .locked .landing {
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    & .locked .immediate {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1px 8px;
+    }
+    & .locked .gainList {
+      margin: 0;
+      font-size: 14px;
+      gap: 3px 8px;
+    }
+    & .lampKeys {
+      flex: none;
+    }
+    & .sideKeys {
+      gap: 6px;
+    }
+    & .lampKey {
+      gap: 4px;
+      padding: 4px 2px;
+      font-size: 15px;
+    }
+    & .lampKey .lantern {
+      width: 21px;
+    }
+    & .lampKey small {
+      display: inline;
+      margin-left: 4px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    & .rewardKeys {
+      gap: 4px;
+    }
+    & .rewardKeys .quick {
+      padding-block: 2px;
+      min-height: clamp(31px, 25cqh - 29px, 48px);
+    }
+    & .lightKey {
+      padding-block: 4px;
+      min-height: 40px;
+    }
+    & .lampOffer {
+      grid-template-columns: min(26%, 85px) 1fr;
+      gap: 9px;
+      padding: 4px 8px;
+    }
+    & .lampOffer .ui {
+      display: none;
+    }
+    & .lampOffer b, & .lampGain {
+      font-size: 15px;
+    }
+    & .lampGain {
+      margin-top: 2px;
+    }
+    & .scrollCard {
+      grid-template-columns: 35% 1fr;
+      text-align: left;
+      justify-items: start;
+      gap: 3px 10px;
+    }
+    & .scrollCard .scrollFace {
+      grid-row: span 2;
+      width: 100%;
+    }
+    & .scrollCard b {
+      align-self: end;
+    }
+  }
+}
+@container desktop-actions (max-width: 390px) {
+  .tableTools .ui {
+    display: none;
+  }
+}
+@container desktop-actions (max-width: 325px) {
+  .locked .immediate {
+    font-size: 13px;
+  }
+  .locked .immediate .gainList {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+@container desktop-actions (max-height: 325px) {
+  .actionPanel .prompt {
+    padding-block: 5px;
+  }
+  .landing {
+    padding: 6px 9px;
+    line-height: 1.4;
+  }
+  .placing .lampKey {
+    min-height: 42px;
+  }
+  .pickRow {
+    padding-block: 4px;
+  }
+}
+@container desktop-actions (max-height: 285px) {
+  .placing .colorYield {
+    margin-top: 2px;
+  }
+  .placing .landing {
+    padding-block: 4px;
+  }
+  /* The fee on each training choice already reflects the scroll discount. */
+  .actionPanel[data-phase="train"] .prompt:has(.pickRow:enabled) .panelNote:not(:has(.advice)) {
+    display: none;
+  }
+  .locked .upcoming > b,
+  .prompt:has(.lightKey) .panelNote:not(:has(.advice)) {
+    display: none;
+  }
+  .actionKey {
+    padding-block: 4px;
+    min-height: 60px;
+  }
+  @media (hover: hover) {
+    .actionKey .sideEffect {
+      display: none;
+    }
+  }
+}
+
+/* Short landscape screens: keep the decisions next to the castle. The
+   confirmation replaces the inset; cancelling restores all six targets. */
+@media (min-width: 560px) and (max-width: 923px) and (orientation: landscape),
+  (min-width: 924px) and (max-width: 1023px) and (max-height: 540px) {
+  .startKeys {
+    --card-limit: min(130px, 64svh - 80px);
+  }
+  .startKeys:has(> :nth-child(3)) {
+    --card-limit: calc((100% - 2 * var(--card-gap)) / 3);
+  }
+  main:has(.liveTable) {
+    padding: 6px;
+    max-width: none;
+  }
+  .topbar {
+    flex-wrap: nowrap;
+    height: 44px;
+    padding: 0 6px;
+    gap: 6px;
+  }
+  .topbar .logo {
+    gap: 4px;
+  }
+  .topbar .logo strong {
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+  .topbar .brand,
+  .topbar .logo b,
+  nav button span,
+  .toptools .primary .ui {
+    display: none;
+  }
+  .topbar .round {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .topbar .round b {
+    font-size: 15px;
+  }
+  .topbar nav {
+    width: auto;
+    height: 100%;
+    order: 0;
+    gap: 0;
+  }
+  nav button {
+    min-width: clamp(32px, 5.5vw, 44px);
+  }
+  nav button .ui {
+    display: block;
+  }
+  .toptools .primary {
+    padding: 4px 7px;
+    font-size: 13px;
+  }
+  .liveTable {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) clamp(280px, 41vw, 390px);
+    grid-template-rows: max-content max-content;
+    align-content: start;
+    gap: 6px;
+  }
+  .liveTable .field {
+    grid-column: 1/3;
+  }
+  .liveTable .player {
+    grid-row: 2;
+  }
+  .liveTable .playerTop {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 3px 4px;
+    gap: 3px;
+  }
+  .playerTop .domain {
+    justify-self: start;
+    gap: 4px;
+  }
+  .playerTop .domain span {
+    display: flex;
+    align-items: center;
+  }
+  .playerTop .resources {
+    grid-column: 1/-1;
+    grid-row: 2;
+    padding: 3px 0;
+  }
+  .resources .symbol {
+    width: clamp(12px, 6.5cqw, 17px);
+  }
+  .resources b {
+    font-size: clamp(12px, 6cqw, 16px);
+    letter-spacing: 0;
+  }
+  .resources span {
+    gap: 1px;
+  }
+  .liveTable .actionPanel {
+    position: sticky;
+    top: 5px;
+    grid-column: 3;
+    grid-row: 1/3;
+    align-self: start;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: calc(100dvh - 59px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 245px;
+    max-height: none;
+    container-type: inline-size;
+    --pad: 7px;
+  }
+  .actionPanel .actionHead {
+    padding: 4px 0 4px 7px;
+  }
+  .actionPanel .tableTools {
+    gap: 0;
+  }
+  .tableTools button {
+    padding-inline: 7px;
+    white-space: nowrap;
+  }
+  .tableTools button .ui,
+  .actionPanel .lampShelf,
+  .locked .slotKeys {
+    display: none;
+  }
+  .tableTools .compactShelf {
+    display: inline-flex;
+  }
+  .actionPanel .prompt {
+    max-height: none;
+    overscroll-behavior: contain;
+    gap: 5px;
+    padding: 6px var(--pad);
+  }
+  .actionPanel .actionFoot {
+    grid-row: 3;
+    padding: 4px var(--pad);
+    flex-direction: row;
+  }
+  .actionPanel .placeStep {
+    min-height: 23px;
+  }
+  .placing .landing {
+    padding: 6px 9px;
+    line-height: 1.38;
+  }
+  .placing .colorYield,
+  .placing .nextSide {
+    margin-top: 3px;
+  }
+  .placing .slotKeys {
+    width: min(100%, 278px);
+  }
+  @media (max-height: 365px) {
+    .placing:not(.locked) .prompt > .placeStep {
+      display: none;
+    }
+    .placing:not(.locked) .prompt {
+      padding-block: 3px;
+    }
+  }
+  @container (max-width: 185px) {
+    .playerTop .domain :is(small, .mon) {
+      display: none;
+    }
+    .playerTop .resources {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      row-gap: 4px;
+    }
+  }
+  .placing .mapLamp {
+    min-width: 28px;
+    min-height: 28px;
+  }
+  .placing .mapLamp .lantern {
+    min-width: 17px;
+  }
+  .actionPanel .quick,
+  .actionPanel .primary,
+  .actionPanel .secondary {
+    min-height: 40px;
+    padding-block: 4px;
+  }
+  .actionPanel .rewardKeys {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rewardKeys .quick:last-child:nth-child(odd) {
+    grid-column: 1/-1;
+  }
+  .rewardKeys .quick:last-child:nth-child(even) {
+    grid-column: auto;
+  }
+  .scrollCard .scrollFace {
+    width: 110px;
+  }
+  .waitingTurn .recent {
+    grid-row: 2;
+  }
+}
+
+/* The document opts into viewport-fit=cover. Keep hit targets inside the
+   visible rectangle when a notch or the home indicator intrudes. */
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+/* Scoring and inventory share a player selector, even while scrolling a long hand. */
+nav [data-cmd="summary"] {
+  color: #ffe2a4;
+  white-space: nowrap;
+}
+@media (min-width: 1101px) and (max-width: 1280px) {
+  nav {
+    gap: 9px;
+  }
+  nav button {
+    font-size: 13px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .round:has(small) .sep {
+    display: none;
+  }
+}
+@media (width > 685px) and (max-width: 810px) {
+  nav button { min-width: clamp(31px, 4.5vw, 38px); }
+}
+@media (min-width: 560px) and (max-width: 685px) and (orientation: landscape) {
+  nav button { min-width: 4.9vw; }
+  .topbar .round .sep { display: none; }
+}
+@media (min-width: 870px) and (max-width: 1100px) {
+  nav [data-cmd="summary"] span {
+    display: inline;
+  }
+}
+@media (min-width: 366px) and (max-width: 425px) {
+  nav button[data-cmd="table"] {
+    flex: 0 0 34px;
+  }
+  nav [data-cmd="table"] .ui {
+    display: block;
+  }
+  nav [data-cmd="table"] span {
+    display: none;
+  }
+  nav .boardTool {
+    flex-basis: 32px;
+  }
+}
+.scoreBook[open] {
+  width: min(770px, 96vw);
+  height: min(94dvh, 800px);
+  max-height: 94dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fffcf6;
+  font-variant-numeric: tabular-nums;
+  --gutter: clamp(12px, 2vw, 22px);
+}
+.scoreBook .modalHead {
+  padding: 4px 8px 4px var(--gutter);
+  flex: none;
+}
+.scoreBook .modalHead h2 {
+  font-size: 20px;
+}
+.scoreBook .modalHead button {
+  width: 40px;
+  height: 40px;
+}
+.scoreBook .modalBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+.summaryPlayers, .summaryTabs, .symbolBar, .inventoryList, .lampTotals {
+  display: grid;
+  gap: 10px;
+}
+.summaryPlayers, .summaryTabs {
+  flex: none;
+}
+.summaryPlayers, .inventoryList {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.summaryPlayers {
+  padding: 12px var(--gutter) 4px;
+}
+.summaryPlayers button {
+  min-height: 52px;
+  color: var(--deep);
+  background: color-mix(in srgb, var(--accent) 6%, #fffdf7);
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, #fffcf6);
+  border-radius: 7px;
+  padding: 5px 16px;
+  gap: 7px;
+}
+.summaryPlayers button:hover {
+  border-color: var(--accent);
+}
+.summaryPlayers button[aria-pressed=true] {
+  background: var(--accent);
+  color: #fff9e9;
+  border-color: var(--deep);
+}
+.summaryPlayers .mon {
+  width: 26px;
+}
+.summaryPlayers b {
+  font-size: 17px;
+}
+.summaryPlayers small {
+  margin-left: auto;
+  font-size: 13px;
+}
+.summaryPlayers strong {
+  font: 700 29px/1.1 Georgia, serif;
+}
+.summaryTabs, .lampTotals {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.summaryTabs {
+  padding-inline: var(--gutter);
+  border-bottom: 1px solid #d9c6a6;
+  gap: 0;
+}
+.summaryTabs button {
+  min-height: 44px;
+  padding-top: 3px;
+  border-bottom: 3px solid transparent;
+  color: #70634e;
+  font-weight: 600;
+}
+.summaryTabs button:is([aria-pressed=true], :hover) {
+  color: var(--ink);
+  border-color: #bd8131;
+}
+.summaryContent {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bca27a transparent;
+  padding: 12px var(--gutter) 18px;
+}
+.symbolTitle, .symbolSources, .scoreArt, .scoreAmount, .scoreLine > b,
+.scoreCompare th span, .inventoryRow, .inventoryFace, .inventoryEntry small,
+.inventorySet h3, .lampTotals > div, .lampTotals > div > span, .tieStats, .inventoryRow small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.symbolTitle, .inventorySet h3, .tieStats {
+  justify-content: space-between;
+}
+.symbolTitle {
+  margin-bottom: 8px;
+}
+.symbolTitle small, .inventorySet h3 small, .symbolTitle button, .tieStats {
+  color: #685b48;
+  font: 400 14px/1.5 system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.symbolTitle button {
+  color: var(--indigo);
+  font-weight: 600;
+  min-height: 34px;
+  margin-block: -5px;
+  gap: 1px;
+}
+.symbolBar {
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 5px;
+}
+.symbolBar button {
+  min-height: 48px;
+  border: 1px solid #dec9a4;
+  border-radius: 6px;
+  background: #f9f0db;
+  gap: 5px;
+  padding: 4px 7px;
+  font-size: 14px;
+}
+.symbolBar b {
+  font: bold 21px/1.2 Georgia, serif;
+}
+.symbolBar button:is(:hover, [aria-pressed=true]) {
+  background: #ffe7ae;
+  border-color: #ad6b1e;
+}
+.symbolBar [aria-pressed=true] {
+  box-shadow: inset 0 -3px #b17930;
+}
+.symbolSources, .tieStats, .inventoryRow small {
+  flex-wrap: wrap;
+}
+.symbolSources {
+  gap: 6px 17px;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.symbolSources b {
+  color: var(--red);
+}
+.scoreLines {
+  border-block: 1px solid #d9c6a6;
+}
+.scoreLine {
+  display: grid;
+  grid-template-columns: 130px 1fr auto;
+  gap: 10px;
+  padding-block: 9px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+.scoreItem + .scoreItem, .inventoryFace {
+  border-top: 1px solid #eadfca;
+}
+.scoreLine > strong {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--red);
+  font: 700 17px/1.4 system-ui, sans-serif;
+  min-width: 58px;
+  text-align: right;
+}
+.scoreLine > b {
+  font-size: 15px;
+}
+.scoreArt {
+  gap: 0;
+}
+.scoreArt .symbol:not(:only-child) {
+  width: 19px;
+}
+.scoreLine small, .inventoryFace small {
+  display: block;
+  color: #74654f;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.scoreLine, .balanceLabel, .inventoryEntry summary {
+  border: 0;
+  list-style: none;
+}
+.scoreLine::-webkit-details-marker, .balanceLabel::-webkit-details-marker {
+  display: none;
+}
+.scoreLine:hover, .scoreItem[open] > .scoreLine, summary.balanceLabel:hover {
+  background-color: #fff6df;
+}
+.scoreItem[open] > .scoreLine strong svg, .balanceBook[open] .balanceLabel > svg:last-child {
+  transform: rotate(90deg);
+}
+.scoreProof {
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  background: #f8f1e2;
+  border-radius: 0 0 7px 7px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.scoreProof p {
+  line-height: 1.6;
+  margin: 5px 0;
+}
+.proofHeading, .scoreEvent, .scoreCamp, .balanceLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.proofHeading {
+  min-height: 36px;
+}
+.proofHeading:not(:first-child) {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #ddceb2;
+}
+.proofHeading .act {
+  width: 33px;
+}
+.proofHeading button, .sourceRate {
+  gap: 1px;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--indigo);
+}
+.proofHeading button {
+  margin-left: auto;
+  flex: none;
+}
+.campRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  margin: 6px 0;
+}
+.campArt {
+  flex: none;
+  width: min(108px, 43%);
+  position: relative;
+  container-type: inline-size;
+}
+.campArt .otherSeat {
+  opacity: .28;
+}
+.scoreCamp > div > span:not(.placed), .scoreEvent small {
+  display: block;
+}
+.scoreEvent {
+  border-top: 1px dashed #ddceb2;
+  padding: 7px 0;
+}
+.scoreEvent:first-child {
+  border: none;
+}
+.scoreEvent small {
+  color: #705e43;
+  font-size: 13px;
+}
+.scoreEvent .art.influence {
+  width: 54px;
+}
+.scoreEvent .goods {
+  width: 32px;
+}
+.scoreEvent > b {
+  white-space: nowrap;
+  color: #255d48;
+  margin-left: auto;
+}
+.balanceLabel {
+  min-height: 44px;
+  font-weight: 400;
+  padding: 0;
+  gap: 4px;
+}
+.balanceLabel > b {
+  margin-right: auto;
+}
+.scoreProof > :is(.balanceBook, .balanceLabel):not(:first-child) {
+  border-top: 1px solid #ddceb2;
+}
+.summaryContent .compareGuide {
+  text-align: center;
+  margin: 3px 0;
+}
+.scoreCompare {
+  table-layout: fixed;
+}
+.scoreCompare th:not(:first-child) {
+  text-align: right;
+}
+.scoreCompare th:first-child {
+  width: 32%;
+}
+.scoreCompare td:has(button) {
+  padding-block: 0;
+}
+.scoreCompare td button {
+  display: block;
+  text-align: right;
+  min-height: 40px;
+  width: 100%;
+}
+.scoreCompare td button b {
+  color: var(--indigo);
+  text-decoration: underline dotted #97a8a9;
+  text-underline-offset: 4px;
+}
+.scoreCompare td button:hover b, .proofHeading button:hover, .sourceRate:hover {
+  text-decoration: underline;
+}
+.scoreCompare td small {
+  display: inline-block;
+  margin-right: 12px;
+  font-size: 14px;
+}
+.scoreCompare td b {
+  display: inline-block;
+  min-width: 47px;
+}
+.scoreSum {
+  background: #f5e7c8;
+}
+.scoreSum td, .scoreSum th {
+  font-size: 17px;
+  font-weight: 700;
+}
+.summaryOutcome {
+  text-align: center;
+  font: 700 20px/1.5 var(--serif);
+  color: var(--red);
+}
+.inventorySet {
+  margin-top: 18px;
+}
+.inventorySet h3, .summaryContent > h3 {
+  font-size: 17px;
+}
+.inventoryList {
+  align-items: start;
+  gap: 8px;
+}
+.inventoryRow, .inventoryEntry, .lampTotals > div {
+  min-width: 0;
+  font-size: 14px;
+  background: #fffdf7;
+  border: 1px solid #e0cfb2;
+  border-radius: 6px;
+}
+.inventoryRow, .inventoryEntry summary, .inventoryFace {
+  gap: 10px;
+  padding: 8px 10px;
+}
+.inventoryEntry summary {
+  display: grid;
+  grid-template-columns: minmax(80px, 31%) 1fr 16px;
+  align-items: center;
+}
+.inventoryEntry summary::-webkit-details-marker {
+  display: none;
+}
+.inventoryEntry summary:hover {
+  background: #fcf1d6;
+}
+.inventoryEntry[open] .ui {
+  transform: rotate(90deg);
+}
+.inventoryEntry .influence {
+  border-radius: 3px;
+}
+.inventoryFace .influence {
+  width: 31%;
+}
+.inventoryRow small, .inventoryEntry small {
+  font-size: 13px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+}
+.inventoryRow > span:first-child {
+  margin-right: auto;
+}
+.inventoryRow .goods {
+  width: 48px;
+}
+.inventoryRow .portrait {
+  width: 56px;
+}
+.scoreAmount {
+  gap: 2px;
+}
+.scoreAmount b {
+  font: bold 16px Georgia, serif;
+}
+.included {
+  color: #255d48;
+}
+.pending {
+  color: #895110;
+}
+.lampTotals > div {
+  padding: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.lampTotals .lantern {
+  width: 17px;
+}
+.lampTotals > div > span {
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.matFold summary {
+  color: var(--indigo);
+}
+@media (max-width: 700px) {
+  .scoreBook .modalHead h2 {
+    font-size: 18px;
+  }
+  .summaryPlayers {
+    padding-top: 8px;
+    gap: 6px;
+  }
+  .summaryPlayers button {
+    min-height: 46px;
+    padding: 3px 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .summaryPlayers .mon {
+    width: 19px;
+  }
+  .summaryPlayers b {
+    font-size: 14px;
+  }
+  .summaryPlayers strong {
+    font-size: 23px;
+  }
+  .summaryTabs button {
+    font-size: 14px;
+  }
+  .summaryContent {
+    padding-top: 9px;
+  }
+  .symbolBar button {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    gap: 2px;
+    font-size: 13px;
+    padding: 5px 0;
+  }
+  .symbolBar button span {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .symbolBar .symbol {
+    width: 20px;
+    height: 20px;
+  }
+  .symbolBar b {
+    font-size: 18px;
+  }
+  .scoreLine {
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+  .scoreLine > span {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .scoreProof {
+    padding: 6px 9px;
+  }
+  .scoreEvent {
+    gap: 6px;
+  }
+  .scoreEvent .art.influence {
+    width: 45px;
+  }
+  .scoreCompare td button {
+    min-height: 50px;
+  }
+  .scoreCompare {
+    font-size: 14px;
+  }
+  .scoreCompare th:first-child {
+    width: 41%;
+  }
+  .scoreCompare td b, .scoreCompare td small {
+    display: block;
+    font-size: 13px;
+    margin: 0;
+  }
+  .scoreCompare .scoreArt .symbol:not(:only-child) {
+    width: 14px;
+  }
+  .inventoryList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lampTotals {
+    gap: 4px;
+  }
+  .lampTotals > div {
+    padding: 6px 2px;
+    font-size: 13px;
+  }
+  .lampTotals > div > span {
+    gap: 4px;
+  }
+}
+@media (max-width: 424px) {
+  .summaryPlayers small, .summaryPlayers .mon {
+    display: none;
+  }
+  .summaryPlayers b {
+    margin-right: auto;
+  }
+}
+@media (min-width: 701px) and (max-height: 800px) {
+  .scoreLine, .scoreCompare th, .scoreCompare td { padding-block: 5px; }
+}
+@media (max-width: 365px) {
+  .scoreCompare .scoreArt:has(:nth-child(3)) .symbol + .symbol { display: none; }
+}
+@media (max-height: 510px) {
+  .scoreBook[open] {
+    overflow-y: auto;
+    display: block;
+  }
+}
+
+/* Keep the triggering face visible while the choices beneath it change. */
+.liveTable .actionPanel .actionHead:has(.sourceTitle) {
+  padding-block: 3px;
+  padding-left: 6px;
+  gap: 7px;
+}
+.sourceArt {
+  flex: none;
+  border-radius: 4px;
+  min-height: 37px;
+}
+.scrollFace:hover, .sourceArt:hover {
+  outline: 2px solid #ffce72;
+}
+.scrollFace { border-radius: 4px; }
+.tableTools .compactShelf .ui { display: none; }
+@container (max-width: 340px) {
+  .actionPanel .tableTools [data-cmd="leave"] span, .actionPanel .tableTools .compactShelf span { display: none; }
+  .actionPanel .tableTools [data-cmd="leave"] .ui, .actionPanel .tableTools .compactShelf .ui { display: block; }
+}
+@container (max-width: 170px) {
+  .liveTable .actionPanel .sourceTitle h2 { font-size: 13px; }
+  .liveTable .actionPanel .sourceArt .influence { width: 40px; }
+}
+.sourceArt .influence {
+  width: clamp(47px, 17cqw, 72px);
+}
+.sourceArt .act {
+  width: clamp(34px, 10cqw, 44px);
+}
+.sourceArt .act, .rivalArt .act, .proofHeading .act {
+  clip-path: polygon(24% 6%, 76% 6%, 100% 50%, 76% 94%, 24% 94%, 0 50%);
+}
+.sourceTitle small, .rivalStep small {
+  display: block;
+  color: #486664;
+  font: 600 12px/1.25 system-ui, sans-serif;
+}
+.liveTable .actionPanel .sourceTitle h2 {
+  font-size: clamp(14px, 4.8cqw, 19px);
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.rivalStep {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  line-height: 1.5;
+  margin-block: auto;
+  padding: 8px 3px;
+  text-align: left;
+}
+.rivalStep small {
+  color: #8e451e;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.rivalStep strong {
+  font-size: clamp(16px, 5.5cqw, 21px);
+  line-height: 1.35;
+}
+.rivalStep p {
+  margin: 5px 0 0;
+  color: #365747;
+  font-size: 14px;
+}
+.rivalArt {
+  flex: none;
+  filter: drop-shadow(0 2px 2px #39210b33);
+}
+.rivalArt :is(.lantern, .art) {
+  display: block;
+  width: min(20cqw, 76px);
+}
+.rivalArt .influence { width: min(32cqw, 138px); }
+.rivalArt .train { width: min(28cqw, 106px); }
+.rivalArt .lantern { width: min(16cqw, 54px); }
+@container (max-width: 260px) {
+  .rivalStep {
+    flex-direction: column;
+    text-align: center;
+    gap: 8px;
+  }
+  .rivalArt .influence { width: 118px; }
+  .rivalArt :is(.act, .lantern, .portrait) { width: 53px; }
+  .rivalArt .train { width: 88px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .rivalStep { padding: 0; }
+  .rivalArt .portrait { width: 45px; }
+}
+.routeGuide > i {
+  position: absolute;
+  border: 3px solid #fff7d7;
+  box-shadow: 0 0 0 2px #194659, 0 0 9px 4px #2e7394aa;
+}
+.routeGuide > i:last-child {
+  border-color: #ffca52;
+  box-shadow: 0 0 0 2px #632717, 0 0 12px 6px #ffae26a6;
+}
+.routeGuide svg {
+  position: absolute;
+  filter: drop-shadow(0 2px 2px #28180888);
+}
+.routeGuide svg > path {
+  fill: none;
+  stroke-width: 4px;
+  stroke-linecap: round;
+  stroke: #ffcb51;
+}
+.routeGuide svg > path.routeBorder {
+  stroke-width: 7px;
+  stroke: #492913;
+}
+.routeGuide:not(.paused) svg {
+  animation: routeShow .26s ease-out both;
+}
+.routeGuide:not(.paused) > i:last-child {
+  animation: routeLand .45s .16s ease-out both;
+}
+@keyframes routeShow {
+  from { opacity: 0; }
+}
+@keyframes routeLand {
+  from { scale: 1.18; opacity: .2; }
+  to { scale: 1; opacity: 1; }
+}
+
+/* Size the live table from the browser's available height, after the header
+   and safe areas. Zoom, replay and long reference pages keep normal scrolling. */
+.tableMenu, .compactShelf small { display: none; }
+.tableLinks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 8px;
+}
+.tableLinks button {
+  min-height: 46px;
+  font-size: 14px;
+  padding: 4px;
+}
+@media (max-width: 923px), (max-width: 1100px) and (orientation: portrait),
+       (max-width: 1023px) and (max-height: 540px) {
+  body:not(.zoomed):has(.liveTable) {
+    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:not(.zoomed) main:has(.liveTable) {
+    margin: 0;
+    max-width: none;
+    min-height: 0;
+    padding-block: 6px;
+    container: play / size;
+  }
+  body:not(.zoomed) .liveTable {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 685px) and (orientation: portrait) {
+  body:not(.zoomed):has(.liveTable) {
+    & .topbar {
+      flex-wrap: nowrap;
+      height: 43px;
+      padding: 0 7px;
+      gap: 5px;
+    }
+    & .logo strong { font-size: 17px; }
+    & .logo b { font-size: 9px; }
+    & .round { font-size: 12px; }
+    & .round b { font-size: 15px; }
+    & nav {
+      order: 0;
+      width: auto;
+      height: 100%;
+    }
+    & nav button:not([data-cmd="summary"]), & .toptools {
+      display: none;
+    }
+    & .tableMenu, & nav button[data-cmd="summary"] {
+      display: flex;
+      gap: 3px;
+      font-size: 13px;
+      height: 100%;
+      padding: 0 3px;
+    }
+    & nav button[data-cmd="summary"] :is(span, .ui) { display: block; }
+    & main { padding: 5px 6px; }
+  }
+  @media (max-width: 384px) {
+    body:not(.zoomed):has(.liveTable) .logo b { display: none; }
+  }
+  @media (max-width: 350px) {
+    body:not(.zoomed):has(.liveTable) :is(.logo .brand, .tableMenu .ui) { display: none; }
+  }
+  body:not(.zoomed) .liveTable {
+    /* Two 34px ledgers, five gaps and 96px for the lantern market. Both
+       board crops use the same scale, including in a short browser window. */
+    --fixed: 184px;
+    --mapH: min(calc(100cqw * var(--board-height) / 1317), max(110px, (100cqh - var(--fixed) - 102px) / 2));
+    --estateH: clamp(102px, 100cqh - var(--fixed) - 2 * var(--mapH), min(22cqh, 54cqw - 70px));
+    grid-template-rows: 34px 34px var(--estateH) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 4px;
+    & .tableSurface {
+      min-height: 0;
+      grid-template-columns: calc(var(--mapH) * 583 / var(--board-height)) minmax(0,1fr);
+      grid-template-rows: var(--mapH) var(--mapH) minmax(0,1fr);
+      align-items: stretch;
+      gap: 4px;
+    }
+    & .castleWindow, & .areasWindow {
+      height: 100%;
+      justify-self: center;
+    }
+    & .turnChoices, & .tableExtras {
+      min-height: 0;
+      contain: size;
+    }
+    & .turnChoices {
+      --pad: 5px;
+      container: choices / size;
+    }
+    & .turnChoices .actionHead {
+      padding: 4px 7px;
+      min-height: 34px;
+    }
+    & .turnChoices .actionHead h2 { font-size: 15px; }
+    & .turnChoices .actionFoot button { min-height: 38px; }
+    & .turnChoices .sideKeys { gap: 4px; }
+    & .turnChoices .actionKey {
+      padding: 4px;
+      gap: 2px 4px;
+      min-height: 54px;
+      font-size: 13px;
+    }
+    & .turnChoices .actionKey .art { width: 26px; }
+    & .turnChoices .sideEffect { line-height: 1.36; padding-top: 2px; }
+    & .turnChoices .actionName b { font-size: 12px; }
+    & .turnChoices .wellKey { width: 42px; padding: 0; }
+    & .turnChoices .rewardKeys { gap: 3px; }
+    & .turnChoices .rewardKeys .quick {
+      min-height: 38px;
+      gap: 2px;
+      padding: 1px;
+    }
+    & .turnChoices .pickRow { padding: 4px; gap: 2px 4px; }
+    & .turnChoices .pickList { gap: 4px; }
+    & .turnChoices .pickRow.lampOffer { min-height: 48px; }
+    & .turnChoices .pickList:has(.lampOffer) { grid-auto-rows: minmax(48px, 1fr); }
+    & .turnChoices .scrollCard { gap: 3px; }
+    & .turnChoices .scrollFace { width: min(95px, 54%); }
+    & .turnChoices .lightKey { padding: 3px 6px; min-height: 45px; }
+    & .turnChoices .prompt {
+      overscroll-behavior: contain;
+      gap: 4px;
+    }
+    & .locked .upcoming > b, & .locked .lampDecision .placeStep,
+    & .prompt:has(.sideKeys, .lightKey, .rewardKeys) > .panelNote:not(:has(.advice)),
+    & [data-phase="train"] .prompt:has(.pickRow:enabled) > .panelNote:not(:has(.advice)) {
+      display: none;
+    }
+    & .locked .upcoming { margin-top: 4px; padding-top: 2px; }
+    & .locked .nextSide { margin-top: 2px; }
+    & .locked .landing { line-height: 1.32; }
+    & .locked .immediate .gainList { margin-top: 1px; }
+    & .placing .lampDecision {
+      flex: 1 1 0;
+      min-height: 0;
+    }
+    & .placing .landing {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 5px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      overscroll-behavior: contain;
+    }
+    & .placing .lampKeys, & .placing .placeStep {
+      flex: none;
+    }
+    & .placing .landing:not(:has(.immediate)) {
+      display: flex;
+      flex-direction: column;
+    }
+    & .placing .colorYield {
+      flex: 1 0 auto;
+      padding-block: 1px;
+      margin-top: 2px;
+    }
+    & .placing .mapTools button { min-height: 34px; }
+    & .tableExtras {
+      container: offers / size;
+    }
+    & .tableExtras .tableTools {
+      margin: 0;
+      padding: 0;
+    }
+    & .tableExtras .tableTools button { min-height: 34px; }
+    & .tableExtras .lampShelf {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      gap: 0;
+      padding: 1px 4px 3px;
+    }
+    & .tableExtras .shelfTitle {
+      font-size: 13px;
+      min-height: 22px;
+    }
+    & .tableExtras .lampShelf .shelfCards {
+      display: grid;
+      width: 100%;
+      min-height: 0;
+    }
+    & .tableExtras .shelfCard {
+      gap: 1px;
+      min-height: 0;
+    }
+    & .tableExtras .shelfCard .lampFace {
+      width: min(100%, max(28px, (100cqh - 82px) * 1.56));
+    }
+    & .tableExtras .shelfCard .offerColor { display: none; }
+    & .tableExtras .offerNote {
+      overflow: auto;
+      gap: 1px;
+      padding: 2px 4px;
+      line-height: 1.36;
+    }
+    & .tableExtras .currentYields { display: none; }
+    & .red .playerTop { grid-row: 1; }
+    & .blue .playerTop { grid-row: 2; }
+    & .playerTop {
+      min-height: 0;
+      padding-block: 0;
+    }
+    & .playerTop :is(.domain, .total, .counterPick) { min-height: 34px; }
+    & .resources span { min-height: 26px; }
+    & .estate {
+      grid-row: 3;
+      grid-template-areas: 'hand mat extras';
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      container: estate / size;
+      padding: 3px;
+      min-height: 0;
+      min-width: 0;
+    }
+    & .estate::before { content: none; }
+    & .estate .mat {
+      width: min(calc(100cqh * 814 / 882), calc(100cqw - 70px));
+    }
+    & .estate .owned {
+      grid-template-columns: minmax(0,1fr);
+      grid-template-rows: repeat(3, minmax(0,1fr));
+    }
+    & .estate .pileMini {
+      gap: 2px;
+      font-size: 12px;
+    }
+  }
+  @container choices (max-height: 270px) {
+    body:not(.zoomed) .liveTable .locked .nextSide span:last-child { display: none; }
+  }
+  @container offers (max-height: 111px) {
+    body:not(.zoomed) .liveTable .tableExtras .offerNote {
+      font-size: 12px;
+      line-height: 1.15;
+      padding: 1px 3px;
+    }
+    body:not(.zoomed) .liveTable .tableExtras .tableTools {
+      & .compactShelf {
+        display: inline-flex;
+        flex: 0 0 30%;
+        gap: 2px;
+        padding: 0;
+      }
+      & .compactShelf :is(.ui, small) { display: block; }
+      & .compactShelf .ui { width: 15px; }
+      & button { font-size: 13px; }
+    }
+    body:not(.zoomed) .liveTable .tableExtras .shelfTitle { display: none; }
+    body:not(.zoomed) .liveTable .tableExtras .shelfCard .lampFace {
+      width: min(100%, (100cqh - 61px) * 1.56);
+    }
+  }
+  /* The available market height changes as the browser toolbar moves. */
+  @container offers (min-height: 146px) {
+    body:not(.zoomed) .liveTable .tableExtras {
+      & .shelfTitle { min-height: 28px; }
+      & .shelfCard .offerColor { display: block; }
+      & .shelfCard > span:last-child { gap: 2px; }
+      & .shelfCard { gap: 4px; }
+    }
+  }
+  @container offers (min-height: 192px) {
+    body:not(.zoomed) .liveTable .tableExtras {
+      & .offerNote {
+        flex: 1;
+        grid-template-rows: auto auto 1fr;
+        gap: 2px;
+        padding: 3px 6px;
+      }
+      & .currentYields {
+        display: grid;
+        align-content: space-evenly;
+        border-top: 1px solid #dfd3bb;
+        padding-top: 4px;
+      }
+      & .currentYields .colorYield { margin: 0; gap: 3px; }
+      & .currentYields .gainList { gap: 2px 5px; margin-left: 2px; }
+      & .lampShelf { padding-inline: 7px; }
+      & .shelfCards {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        gap: 0;
+      }
+      & .shelfCard {
+        flex-direction: row;
+        justify-content: start;
+        gap: 9px;
+      }
+      & .shelfCard + .shelfCard { border-top: 1px solid #dfd3bb; }
+      & .shelfCard .lampFace {
+        width: min(46%, calc(100% - 90px), (100cqh - 88px) * .52);
+        max-width: none;
+      }
+      & .shelfCard > span:last-child {
+        display: grid;
+        justify-items: start;
+        font-size: 13px;
+        line-height: 1.3;
+        font-weight: 600;
+      }
+      & .shelfCard .num { display: none; }
+      & .shelfCard .namedGain {
+        display: flex;
+        font-weight: 500;
+        color: #285940;
+      }
+    }
+  }
+  @container offers (max-width: 163px) {
+    body:not(.zoomed) .liveTable .currentYields .lantern { display: none; }
+  }
+}
+
+/* Keep a stable decision area between the full map and both players on iPad. */
+@media (min-width: 686px) and (max-width: 1100px) and (orientation: portrait) {
+  body:not(.zoomed) .liveTable {
+    grid-template-rows: max-content minmax(0, 1fr) max-content;
+    & .actionPanel {
+      grid-row: 2;
+      align-self: stretch;
+      min-height: 0;
+      grid-template-rows: auto minmax(0,1fr) auto auto;
+      align-content: stretch;
+      --pad: 7px;
+    }
+    & .actionPanel .prompt {
+      min-height: 0;
+      max-height: none;
+      overscroll-behavior: contain;
+    }
+    & .actionPanel .actionFoot { grid-row: 3; }
+    & .actionPanel .lampShelf { grid-row: 4; }
+    & .actionPanel .recent { grid-row: 2; }
+    & .actionPanel .shelfCards { display: grid; }
+    & .locked .upcoming > b, & .locked .lampDecision .placeStep { display: none; }
+    & .locked .immediate { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+    & .locked .immediate .gainList { margin: 0; font-size: 15px; }
+    & .placing .slotKeys { max-width: clamp(160px, 85cqh - 475px, 375px); }
+    & .startKeys { --card-limit: clamp(90px, 17cqh - 28px, 165px); }
+    & .actionPanel .colorYield { margin: 4px 0 0; }
+    & .actionPanel .landing { padding: 4px 10px; line-height: 1.4; }
+    & .actionPanel .pickList { gap: 5px; }
+    & .actionPanel .pickRow { padding-block: 5px; }
+    & .placing .prompt {
+      grid-template-rows: auto minmax(0, 1fr);
+      align-items: center;
+    }
+    & .placing .prompt:has(.advice) { grid-template-rows: auto auto minmax(0,1fr); }
+    & .placing .slotKeys { max-height: 100%; }
+    @container play (max-height: 832px) {
+      & .actionPanel .lampShelf { display: none; }
+      & .actionPanel .compactShelf { display: inline-flex; }
+    }
+    & .placing .lampDecision { min-height: 0; max-height: 100%; }
+    & .placing .landing { min-height: 0; overflow: auto; scrollbar-width: thin; }
+    & .placing .lampKeys, & .placing .placeStep { flex: none; }
+  }
+}
+
+/* A landscape phone shares the available height between map and estates.
+   On short screens keep the inset small enough for the decision buttons. */
+@media (min-width: 560px) and (max-width: 923px) and (orientation: landscape),
+       (min-width: 924px) and (max-width: 1023px) and (max-height: 540px) {
+  body:not(.zoomed) .liveTable {
+    grid-template-rows: max-content minmax(0,1fr);
+    align-items: stretch;
+    & .field {
+      max-width: max(300px, 100cqh * 1.55 - 50px);
+      justify-self: center;
+      width: 100%;
+    }
+    & .actionPanel {
+      position: static;
+      height: 100%;
+      min-height: 0;
+    }
+    & .player {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0,1fr);
+    }
+    & .playerTop { min-height: 0; }
+    & .actionPanel .pickList, & .actionPanel .sideKeys { grid-template-columns: minmax(0, 1fr); }
+    & .estate {
+      min-height: 0;
+      align-self: stretch;
+      container: estate / size;
+      grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+      padding: 2px;
+    }
+    & .estate .mat {
+      width: min(calc(100cqh * 814 / 882), 57cqw);
+    }
+    & .estate .owned {
+      align-self: center;
+      height: min(100%, 62cqw);
+    }
+    & .placing .slotKeys {
+      max-width: clamp(110px, 95cqh - 185px, 266px);
+    }
+    & .placing .landing { padding-block: 4px; }
+    & .placing .colorYield { margin-top: 2px; }
+    & .placing .prompt { gap: 3px; }
+  }
+  @media (min-height: 541px) {
+    body:not(.zoomed) .liveTable {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) clamp(254px, 34vw, 302px);
+      & .field { grid-column: 1 / -1; max-width: none; }
+      & .actionPanel { grid-row: 2; }
+      & .placing .slotKeys { max-width: clamp(128px, 128cqh - 522px, 245px); }
+      & .prompt:has(.sideKeys) .panelNote:not(:has(.advice)) { display: none; }
+    }
+  }
+  @media (max-width: 685px) {
+    body:not(.zoomed) .liveTable {
+      & .estate {
+        grid-template-areas: 'hand mat extras';
+        grid-template-rows: minmax(0,1fr);
+      }
+      & .estate .owned {
+        grid-template-columns: minmax(0,1fr);
+        grid-template-rows: repeat(3, minmax(0,1fr));
+      }
+    }
+  }
+}
+
+/* Local turn guidance lives on the board. Opponent replays have their own route. */
+.board .lampLinks {
+  display: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.board .spot:is(.previewing, .chosen) + .lampLinks {
+  display: block;
+}
+.board .lampLinks path {
+  vector-effect: non-scaling-stroke;
+  stroke: #68330f;
+  stroke-width: clamp(3.4px, .48cqw, 5.5px);
+}
+.board .lampLinks path + path {
+  stroke: #ffda66;
+  stroke-width: clamp(1.7px, .26cqw, 3px);
+}
+.board[data-focus] .original { filter: url(#castle-sky) saturate(.82); }
+.board[data-focus] .boardPlane > button:not(.chosen, .previewing, .neighbor, .executing, .suggested, .legal, :hover, :focus-visible),
+.board[data-focus="move"] .spot.legal:not(.chosen, .previewing, :hover, :focus-visible),
+.board[data-focus]:not([data-focus="court"]) .pathArt {
+  filter: saturate(.62) brightness(.95) drop-shadow(0 .12cqw .1cqw #15131a9c);
+}
+.board[data-focus] .executing {
+  z-index: 4;
+  outline: 2px solid #ffdd70;
+  box-shadow: 0 0 0 3px #733909, 0 0 10px 3px #ffbd43;
+}
+.board .actionTile.executing { border-radius: 35%; }
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.quiet) .board:not([data-focus]) .spot.legal:not(.previewing, .chosen, .suggested)::after {
+    content: '';
+    position: absolute;
+    inset: -6%;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 2px #ffcf4e, 0 0 8px 4px #ffc442;
+    animation: lampGlow 2.6s ease-in-out infinite alternate;
+  }
+  @keyframes lampGlow {
+    from { opacity: .12; }
+    to { opacity: .86; }
+  }
+}
+
+/* Action targets share a price and reward readout with the purchase preview. */
+.liveTable .actionPanel {
+  & .secondary {
+    background: #fff;
+    color: #284d52;
+    border-color: #ccd8d5;
+    box-shadow: none;
+  }
+  & .tableTools button:enabled:hover, & .secondary:hover {
+    background: #d8e8e4;
+    color: #133e46;
+  }
+  & .tableTools kbd { background: white; border: 1px solid #cdd7d5; color: #4a6262; }
+  & .shelfTitle, & .shelfTitle span { color: #445e5b; }
+  & .lampGain { color: #265846; }
+  & .actionFoot:has(.primary) { align-items: stretch; }
+  & .actionFoot:has(.primary) .secondary { padding-inline: 4px; }
+  & .actionFoot .primary { flex-grow: 1.5; font-size: clamp(14px, 4.6cqw, 17px); }
+  & .targetChoice {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 3px 8px;
+    line-height: 1.4;
+    min-width: 0;
+    padding: 7px;
+  }
+  & .targetChoice > :is(.choiceFlow, .optionalScroll, .choiceCost, .choiceMissing) {
+    grid-column: 1/-1;
+  }
+  & .targetChoice:disabled :is(.choiceGain, .choiceScore, .choiceCost) { color: #64716e; }
+  & :is(.targetChoice:disabled .choiceFace, .limited .art) { opacity: .55; filter: saturate(.55); }
+}
+.choiceFace .art { width: clamp(38px, 14cqw, 54px); }
+.choiceFace :is(.train, .influence) { width: clamp(60px, 25cqw, 94px); }
+.choiceFace .art, .choiceReview .art { box-shadow: 0 0 0 1px #17252921; }
+.choiceLabel { display: grid; gap: 2px; }
+.choiceScore, .choiceGain, .choiceCost, .choiceFlow, .billOption {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.choiceScore, .choiceFlow, .choiceCost, .optionalScroll, .choiceMissing, .revealNote {
+  font-size: clamp(13px, 4.3cqw, 15px);
+  line-height: 1.45;
+  text-align: left;
+}
+.choiceFlow > .ui { color: #567871; }
+.choiceCost { color: #86542a; font-weight: 500; }
+.choiceCost > span {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  text-wrap: balance;
+}
+.choiceGain, .choiceScore { color: #205e4b; font-weight: 600; }
+.optionalScroll, .revealNote { color: #516463; }
+.choiceMissing {
+  color: #a63c2b;
+  font-style: normal;
+  font-weight: 600;
+}
+.targetChoice .symbol, .choiceReview .symbol, .billOption .symbol { width: 17px; height: 17px; }
+.choiceReview {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  line-height: 1.4;
+}
+.choiceReview .choiceFace .art { width: clamp(56px, 23cqw, 92px); }
+.choiceReview .choiceFace .influence { width: clamp(96px, 48cqw, 174px); }
+.choiceReview :is(.choiceScore, .choiceFlow), .scrollCard .choiceFlow {
+  justify-content: center;
+  text-align: center;
+}
+.choiceReview .choiceFlow {
+  background: #f1f6f3;
+  border-radius: 5px;
+  width: 100%;
+  padding: 6px;
+}
+.choiceReview .choiceFlow :is(.choiceCost,.choiceGain) {
+  text-align: center;
+  justify-content: center;
+}
+.revealNote { text-align: center; font-size: 13px; }
+.payKeys .billOption {
+  font-size: 15px;
+  min-height: 40px;
+  padding: 4px 6px;
+  gap: 2px 6px;
+}
+.billOption .num { gap: 2px; }
+.payKeys:has(:nth-child(4)) { gap: 4px; }
+.payKeys .billOption[aria-pressed="true"] {
+  background: #e3f2ec;
+  border-color: #287158;
+  box-shadow: inset 0 0 0 1px #287158;
+  color: #134734;
+}
+.reviewing .prompt { overscroll-behavior: contain; }
+.liveTable .actionPanel .choiceFlow > .ui { display: inline-block; }
+.liveTable .actionPanel .actionFoot:has(> button:nth-of-type(3)) {
+  & button { gap: 1px; font-size: 13px; letter-spacing: 0; padding-inline: 1px; }
+  & .symbol { display: none; }
+}
+@container (max-width: 270px) {
+  .liveTable .actionPanel {
+    & .targetChoice { padding: 5px; gap: 3px 6px; }
+    & .targetChoice .choiceFace .influence { width: min(30cqw, 72px); }
+    & .choiceScore, & .choiceFlow { gap: 2px 4px; }
+    & .choiceReview .choiceFlow { display: flex; padding: 4px; }
+    & .billOption { font-size: 14px; padding-inline: 4px; }
+    & .payKeys { gap: 4px; }
+    & .actionFoot:has(.primary) button { letter-spacing: 0; }
+  }
+}
+@container desktop-actions (max-height: 330px) {
+  .liveTable .actionPanel {
+    & .targetChoice { padding: 4px 6px; gap: 2px 6px; }
+    & .targetChoice .choiceFace { grid-row: 1/3; }
+    & .targetChoice .choiceFlow { grid-column: 2; }
+    & .targetChoice .train { width: 58px; }
+  }
+}
+@container (max-height: 465px) {
+  .choiceReview { gap: 3px; }
+  .choiceReview .choiceFace .art { width: 52px; }
+  .choiceReview .choiceFace .influence { width: 91px; }
+}
+@container (min-width: 275px) and (max-height: 465px) {
+  .choiceReview {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    gap: 3px 9px;
+  }
+  .choiceReview .choiceFace { grid-row: 1/3; }
+  .choiceReview .choiceFlow { display: flex; padding: 3px; justify-content: start; }
+  .choiceReview > :is(.choiceScore, .optionalScroll, .choiceGain) { grid-column: 1/-1; }
+}
+
+/* Use the available height for the cards and the two neighboring actions. */
+@container choices (min-height: 320px) {
+  body:not(.zoomed) .liveTable .turnChoices {
+    & .scrollCard {
+      margin-block: auto;
+      gap: 10px;
+    }
+    & .scrollCard .scrollFace { width: min(85%, 43cqh); }
+    & .scrollCard .choiceFlow { padding: 6px; background: #eff5f1; border-radius: 6px; }
+    & .sideKeys { gap: 8px; }
+    & .actionKey {
+      padding: 7px;
+      gap: 5px 7px;
+      min-height: clamp(78px, 23cqh, 114px);
+    }
+    & .actionKey .art { width: min(19cqw, 46px); }
+    & .actionKey .influence { width: min(27cqw, 66px); }
+    & .wellKey { width: 42px; white-space: normal; }
+    & .actionName { text-align: left; }
+    & .actionName b { font-size: 13px; }
+    & .sideDetail, & .actionKey em { font-size: 14px; }
+    & .actionKey .sideEffect { border-color: var(--edge); }
+    & .lampKey { border-color: #b5c8c5; min-height: 53px; }
+    & .nextSide {
+      display: grid;
+      grid-template-columns: 25% auto 1fr;
+      align-items: center;
+      gap: 2px 4px;
+      padding-block: 4px;
+    }
+    & .nextSide .art {
+      display: block;
+      grid-area: 1 / 1 / 3 / 2;
+      width: 100%;
+      justify-self: center;
+    }
+    & .nextSide .act { width: 82%; clip-path: polygon(0 50%,25% 2%,74% 2%,99% 50%,73% 96%,25% 97%); }
+    & .nextSide b { margin: 0; }
+    & .nextSide span:last-child { grid-column: 2/-1; }
+    & .upcoming { border-color: #cedbd5; }
+  }
+}
+@container choices (min-height: 370px) {
+  body:not(.zoomed) .liveTable .turnChoices {
+    & .sideKeys + .panelNote { display: block; color: #566a66; }
+    & .landing:has(.immediate) {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px;
+    }
+    & .landing .immediate .gainList { margin-top: 6px; }
+    & .landing .upcoming { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+    & .nextSide { font-size: 14px; line-height: 1.45; }
+    & .nextSide b { font-size: 15px; }
+    & .nextSide span:last-child { font-size: 13px; }
+    & .landing .colorYield { font-size: 14px; }
+    & .landing .namedGain { font-size: 14px; }
+    & .landing .lantern { width: 21px; }
+  }
+}
+.liveTable .reviewing {
+  & .actionFoot:has(.revealNote) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding-top: 3px;
+  }
+  & .revealNote { flex: 0 0 100%; color: #81532e; }
+  & .choiceLabel { justify-items: start; text-align: left; }
+}
+@container (max-height: 465px) and (max-width: 274px) {
+  .reviewing[data-phase="pay"] .choiceReview {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 7px;
+    justify-items: start;
+  }
+  .reviewing[data-phase="pay"] .choiceReview > :is(.choiceFlow, .optionalScroll, .choiceGain) { grid-column: 1/-1; }
+  .reviewing[data-phase="pay"] .choiceFace .influence { width: min(36cqw, 87px); }
+  .choiceReview .choiceScore { justify-content: start; }
+}
+@container desktop-actions (max-height: 330px) {
+  .liveTable .reviewing[data-phase="pay"] {
+    & .prompt { gap: 4px; padding-block: 4px; }
+    & .choiceReview { gap: 2px 7px; }
+    & .choiceLabel { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    & .choiceScore, & .optionalScroll, & .choiceCost { font-size: 13px; }
+    & .choiceFace .influence { width: 77px; }
+    & .billOption { min-height: 34px; }
+  }
+}
+@media (min-width: 686px) and (max-width: 1100px) and (orientation: portrait) {
+  body:not(.zoomed) .liveTable .actionPanel {
+    & .scrollCard {
+      align-self: center;
+      margin-block: auto;
+      grid-template-columns: 42% minmax(0, 1fr);
+      width: min(92%, 640px);
+      gap: 12px 24px;
+      font-size: 20px;
+    }
+    & .scrollCard .scrollFace { width: 100%; }
+    & .scrollCard .choiceFlow { justify-content: start; font-size: 17px; }
+    & .targetChoice .choiceFace { grid-row: 1 / 3; }
+    & .targetChoice .choiceFlow, & .targetChoice .optionalScroll { grid-column: 2; }
+    & .sideKeys .art { width: 67px; }
+    & .sideKeys .influence { width: 103px; }
+    & .payKeys { align-self: center; width: min(100%, 570px); }
   }
 }

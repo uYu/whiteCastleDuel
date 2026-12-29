@@ -18,12 +18,12 @@ export const names = {
   up2: '升级',
   swap: '换位',
   any: '资源',
-  mixed: '钱币或印',
+  mixed: '钱币或大名印',
   endPoints: '金扇分',
   origami: '折纸',
   weapon: '武器',
 }
-export const places = Array.from({ length: 6 }, (_, i) => i + 1 + ' 号位')
+export const places = ['最上方', '中排左侧', '中排右侧', '底排左侧', '底排中间', '底排右侧']
 export const sides = [
   ['a0', 'a1'],
   ['a2', 'd0'],
@@ -35,18 +35,44 @@ export const sides = [
 export const stacks = ['中', '左', '右']
 export const effects = {
   ...data.descriptions,
-  blackLight: '点黑灯',
-  whiteLight: '点白灯',
-  redLight: '点红灯',
-  take: '取灯笼牌',
-  combo: '取灯笼牌并点亮同色灯',
-  up: '升级一张牌',
-  up2: '升级至多两张牌',
-  buy: '按牌价购牌',
-  free: '免费取牌',
-  light: '任选一色点灯',
-  empty: '无奖励',
+  blackLight: '点亮黑灯',
+  whiteLight: '点亮白灯',
+  redLight: '点亮红灯',
+  take: '拿一张灯笼牌',
+  combo: '拿一张灯笼牌，再点亮同色的灯',
+  up: '升级一张影响力牌',
+  up2: '最多升级两张影响力牌',
+  buy: '按原价购买一张影响力牌',
+  free: '免费拿一张影响力牌',
+  light: '任选一种颜色点灯',
+  well: '从水井领取一份奖励',
+  well2: '从水井领取两次奖励，可以重复选择',
+  trainLess: '训练一次，少花 1 块铁',
+  courtLess: '晋升一次，少花 1 份珍珠母',
+  gardenLess: '在庭园放置一枚家徽，少花 1 份粮食',
+  tradeLess: '贸易一次，少花 1 份资源',
+  garden: '在庭园放置一枚家徽',
+  trade: '进行一次贸易',
+  empty: '这一格没有奖励',
 }
+const unitNames = {
+  food: '份粮食',
+  iron: '块铁',
+  pearl: '份珍珠母',
+  coin: '枚钱币',
+  seal: '枚大名印',
+  swap: '枚换位标记',
+  points: '点家族分',
+  endPoints: '点金扇分',
+  flag: '面旗帜',
+  katana: '把武士刀',
+  kabuto: '顶头盔',
+  blue: '只蓝鹤',
+  white: '只白鹤',
+  mixed: '枚钱币或大名印',
+  any: '份任意资源',
+}
+export const amountText = (k, n) => n + ' ' + (unitNames[k] || names[k])
 export const spec = (x) =>
   typeof x === 'string'
     ? effects[x]
@@ -54,16 +80,23 @@ export const spec = (x) =>
       ? x.map(spec).join('，再')
       : Object.entries(x)
           .filter(([, n]) => n)
-          .map(([k, n]) => names[k] + '×' + n)
+          .map(([k, n]) => amountText(k, n))
           .join('、')
-export const shortCard = (id) => names[db[id].kind] + ' ' + id.slice(1)
-export const scrollText = (id) =>
-  (spec(db[id].scrollCost) ? '另付' + spec(db[id].scrollCost) + ' → ' : '') + spec(db[id].scroll)
+export function rewardText(effect) {
+  if (Array.isArray(effect)) return effect.map(rewardText).join('，再')
+  return typeof effect === 'string' ? spec(effect) : '获得 ' + spec(effect)
+}
+export const shortCard = (id) => names[db[id].kind] + '牌'
+export function scrollText(id) {
+  const card = db[id],
+    extra = spec(card.scrollCost)
+  return (extra ? '再支付 ' + extra + '，' : '') + rewardText(card.scroll)
+}
 export const refName = (s, r) =>
   r[0] === 'a'
     ? names[db[s.actions[+r[1]]].action]
     : s.decks[r[1]][0]
-      ? '购入' + shortCard(s.decks[r[1]][0])
+      ? '购买' + shortCard(s.decks[r[1]][0])
       : '空牌堆'
 export const actor = (s) => s.ps[s.p]
 export const top = (s, i) => s.spots[i].at(-1) || db[s.bases[i]].color
@@ -81,11 +114,19 @@ export function income(p, c) {
   for (const id of p.lamps) if (db[id].color === c) plus(total, db[id].income)
   return total
 }
-export function score(p) {
+// Count any subset of sources, preserving repeated crests in the same garden column.
+export function scoreIcons({ up = [], garden = [], goods = [] }) {
   const v = { flag: 0, katana: 0, kabuto: 0, blue: 0, white: 0, endPoints: 0 }
-  for (const id of p.up) plus(v, db[id].upgraded)
-  for (const col of p.garden) plus(v, data.board.gardenColumns[col].icons)
-  for (const id of p.goods) plus(v, db[id].icons)
+  for (const id of up) plus(v, db[id].upgraded)
+  for (const col of garden) plus(v, data.board.gardenColumns[col].icons)
+  for (const id of goods) plus(v, db[id].icons)
+  return v
+}
+export function resourcePoints(n) {
+  return n === 7 ? 2 : n >= 3 ? 1 : 0
+}
+export function score(p) {
+  const v = scoreIcons(p)
   const basic = count(p.training, 0),
     elite = count(p.training, 1)
   const flagRate = data.board.climbing.flagMultiplierBySpace[p.step],
@@ -97,7 +138,7 @@ export function score(p) {
     v.kabuto * helmetRate,
     v.blue * v.white,
     Math.floor((p.coin + p.seal) / 5),
-    resources.reduce((n, k) => n + (p[k] === 7 ? 2 : +(p[k] >= 3)), 0),
+    resources.reduce((n, k) => n + resourcePoints(p[k]), 0),
     v.endPoints,
   ]
   return { ...v, flagRate, helmetRate, basic, elite, parts, total: parts.reduce((a, b) => a + b) }
@@ -176,6 +217,15 @@ export function publicState(s) {
   const hide = (a) => a.map((x, i) => (i ? null : x))
   return { ...s, decks: s.decks.map(hide), goods: s.goods.map(hide), supply: s.supply.map(() => null) }
 }
+// Only a newly exposed face counts. Taking the last face-up card reveals nothing.
+export function revealsNewInformation(before, after) {
+  return (
+    after.decks.some(([id], i) => id && id !== before.decks[i][0]) ||
+    after.goods.some(([id], i) => id && id !== before.goods[i][0]) ||
+    after.lamps.some((id, i) => id && id !== before.lamps[i])
+  )
+}
+
 export const phase = (s) => s.queue[0]?.kind || s.phase
 export const menu = (s) => s.queue[0] || {}
 export const unflipped = (p) => p.cards.filter((id) => !p.up.includes(id))
@@ -200,7 +250,8 @@ function payments(p, bill) {
       }
       const key = alt(k)[i]
       if (!key) return
-      for (let j = 0; j <= Math.min(left, p[key]); j++) split(j ? { ...cost, [key]: j } : cost, left - j, i + 1)
+      for (let j = 0; j <= Math.min(left, p[key]); j++)
+        split(j ? { ...cost, [key]: j } : cost, left - j, i + 1)
     }
     ways.forEach((w) => split(w, n, 0))
     ways = next
@@ -225,7 +276,8 @@ export function choices(s, { exchanges = true, swaps = true, blocked } = {}) {
       if (p[k] < 7) add('exchange:' + k, '换取' + names[k], '', { resource: k }, { seal: 2 })
   switch (kind) {
     case 'start':
-      for (const id of s.starts) add('start:' + id, names[db[id].color] + '灯', spec(db[id].initial), { card: id })
+      for (const id of s.starts)
+        add('start:' + id, names[db[id].color] + '灯', spec(db[id].initial), { card: id })
       break
     case 'move':
       if (swaps && p.swap && !s.swapped)
@@ -246,7 +298,10 @@ export function choices(s, { exchanges = true, swaps = true, blocked } = {}) {
         } else
           for (const color of colors)
             if (p.tokens[color] && (pile.length ? !pile.includes(color) : color !== c))
-              add('put:' + i + ':' + color, names[color] + '灯 → ' + places[i], info, { i, c: color })
+              add('put:' + i + ':' + color, '在' + places[i] + '放下' + names[color] + '灯', info, {
+                i,
+                c: color,
+              })
       })
       break
     case 'action':
@@ -265,13 +320,13 @@ export function choices(s, { exchanges = true, swaps = true, blocked } = {}) {
       }
       break
     case 'scroll':
-      add('use', '执行卷轴', spec(db[t.id].scroll), { card: t.id }, db[t.id].scrollCost)
+      add('use', '使用卷轴', spec(db[t.id].scroll), { card: t.id }, db[t.id].scrollCost)
       break
     case 'pay':
       payments(p, t.move.cost).forEach((bill, i) => add('pay:' + i, spec(bill), '', { bill }))
       break
     case 'discard':
-      for (const k of money) if (p[k]) add('discard:' + k, '弃 1 ' + names[k], '', { resource: k })
+      for (const k of money) if (p[k]) add('discard:' + k, '弃掉 ' + amountText(k, 1), '', { resource: k })
       break
     case 'any':
     case 'mixed':
@@ -279,8 +334,8 @@ export function choices(s, { exchanges = true, swaps = true, blocked } = {}) {
       for (const k of kind === 'well' ? [...resources, ...money, 'swap', 'points'] : alt(kind))
         add(
           'gain:' + k,
-          names[k] + ' +1',
-          p[k] >= (k === 'swap' ? 2 : resources.includes(k) ? 7 : Infinity) ? '已满，溢出丢弃' : '',
+          '领取 ' + amountText(k, 1),
+          p[k] >= (k === 'swap' ? 2 : resources.includes(k) ? 7 : Infinity) ? '已达上限，无法再获得' : '',
           { resource: k },
         )
       break
@@ -359,7 +414,7 @@ export function choices(s, { exchanges = true, swaps = true, blocked } = {}) {
     case 'take':
     case 'combo':
       s.lamps.forEach((id, i) => {
-        if (id) add('take:' + i, names[db[id].color] + '灯笼', spec(db[id].income), { card: id, i })
+        if (id) add('take:' + i, names[db[id].color] + '灯笼牌', spec(db[id].income), { card: id, i })
       })
       break
     case 'up':
@@ -373,7 +428,9 @@ export function choices(s, { exchanges = true, swaps = true, blocked } = {}) {
   }
   if (t.origin || kind === 'pay') add('back', '重新选择')
   else if (
-    ['scroll', 'garden', 'court', 'train', 'trade', 'buy', 'free', 'up', 'light', 'take', 'combo'].includes(kind)
+    ['scroll', 'garden', 'court', 'train', 'trade', 'buy', 'free', 'up', 'light', 'take', 'combo'].includes(
+      kind,
+    )
   )
     add('skip', kind === 'scroll' ? '跳过卷轴' : kind === 'up' ? '结束升级' : '放弃此奖励')
   return moves
@@ -393,7 +450,8 @@ function enqueue(s, eff, origin) {
   } else if (eff === 'well2') enqueue(s, ['well', 'well'])
   else if (eff === 'up2' || eff === 'up') s.queue.unshift({ kind: 'up', n: eff === 'up' ? 1 : 2, origin })
   else if (lightColor[eff]) s.queue.unshift({ kind: 'lit', c: lightColor[eff] })
-  else if (eff !== 'empty') s.queue.unshift({ kind: eff.replace('Less', ''), less: eff.endsWith('Less'), origin })
+  else if (eff !== 'empty')
+    s.queue.unshift({ kind: eff.replace('Less', ''), less: eff.endsWith('Less'), origin })
 }
 function settle(s) {
   const p = actor(s)
@@ -410,7 +468,8 @@ function settle(s) {
       p.swap = Math.min(2, p.swap)
     } else if (
       !t.origin &&
-      ((t.kind === 'up' && !unflipped(p).length) || (['take', 'combo'].includes(t.kind) && !s.lamps.some(Boolean)))
+      ((t.kind === 'up' && !unflipped(p).length) ||
+        (['take', 'combo'].includes(t.kind) && !s.lamps.some(Boolean)))
     )
       s.queue.shift()
     else break
@@ -557,30 +616,126 @@ export function branch(s, m) {
   applyMove(next, m)
   return next
 }
+// A payment choice resolves the original action. Record its actual payment
+// separately so spending and receiving the same resource cannot cancel out.
+function moveRecord(s, m, next) {
+  const t = menu(s)
+  const pending = m.ways.length > 1
+  const move = m.bill ? t.move : m
+  const [op] = move.id.split(':')
+  const bill = pending ? {} : m.bill || move.ways[0]
+  const before = actor(s),
+    after = next.ps[s.p]
+  const paid = {},
+    gained = {}
+  for (const k of [...resources, ...money, 'swap', 'points']) {
+    const cost = bill[k] || 0
+    const delta = after[k] - before[k] + cost
+    if (cost || delta < 0) paid[k] = cost - Math.min(0, delta)
+    if (delta > 0) gained[k] = delta
+  }
+  let text = move.title
+  const intermediate = pending || op === 'back' || op === 'well' || (op === 'act' && !move.card)
+  const card = db[move.card]
+  switch (op) {
+    case 'start':
+      text = '选择了' + names[card.color] + '灯初始牌'
+      break
+    case 'put':
+      text = '在' + places[move.i] + '放下' + names[move.c] + '灯，点亮' + names[top(s, move.i)] + '灯'
+      break
+    case 'collect':
+      text = '从' + places[move.i] + '收回' + names[move.c] + '灯'
+      break
+    case 'swap':
+      text = '交换了「' + refName(s, 'a' + move.a) + '」和「' + refName(s, 'a' + move.b) + '」的位置'
+      break
+    case 'exchange':
+      text = '用大名印兑换资源'
+      break
+    case 'act':
+    case 'buy':
+      text = card ? (pending ? '准备购买' : '买下了') + shortCard(card.id) : '选择了「' + move.title + '」'
+      if (op === 'buy' && t.kind === 'free') text = '免费拿到一张' + shortCard(card.id)
+      break
+    case 'use':
+      text = pending ? '准备使用卷轴' : '使用了' + shortCard(card.id) + '的卷轴'
+      break
+    case 'plant':
+      text = '在庭园第 ' + (move.i + 1) + ' 列放置家徽'
+      break
+    case 'climb':
+      text = '沿' + (move.i ? '右' : '左') + '路晋升到第 ' + move.n + ' 格'
+      break
+    case 'train':
+      text = '完成了' + move.title
+      break
+    case 'take':
+      text = '拿到一张' + names[card.color] + '灯笼牌' + (t.kind === 'combo' ? '，并点亮同色的灯' : '')
+      break
+    case 'goods':
+      text = (pending ? '准备换取' : '换取了') + move.title + '（' + move.info + '）'
+      break
+    case 'up':
+      text = '升级了' + shortCard(card.id)
+      break
+    case 'well':
+      text = '选择从水井领取奖励'
+      break
+    case 'gain':
+      text = t.kind === 'well' ? '从水井领取奖励' : '领取自选奖励'
+      break
+    case 'discard':
+      text = '超出货币上限'
+      break
+  }
+  const payment = spec(paid),
+    reward = spec(gained)
+  const change = [
+    op === 'up' && '计分时算作 ' + move.info,
+    payment && (op === 'discard' ? '弃掉 ' : '支付 ') + payment,
+    reward && '获得 ' + reward,
+  ]
+    .filter(Boolean)
+    .join('，')
+  if (op === 'gain' && !change) text = names[move.resource] + '已满，未获得奖励'
+  // Preserve the face that started this side before the deck refills. These
+  // display hints belong to the public log, not the search or payment queue.
+  const source = op === 'act' || op === 'well'
+    ? { ref: move.ref, well: op === 'well', rootCard: move.card || null }
+    : null
+  // Save the tile before later swaps. Keep acquisitions on the same record
+  // as their cost and immediate reward, including free or discounted actions.
+  if (op === 'act' && !move.card) source.tile = s.actions[move.ref[1]]
+  const acquired = {}
+  if (!intermediate) {
+    if (op === 'train') acquired.training = move.i
+    if (op === 'climb') acquired.step = move.n
+    if (op === 'plant') acquired.garden = move.i
+    if (op === 'goods') acquired.goods = move.tile
+    if (op === 'up') acquired.upgrade = move.card
+  }
+  const account = payment || reward || Object.keys(acquired).length
+  return {
+    p: s.p,
+    turn: s.phase === 'start' ? -1 : s.turn,
+    text,
+    change,
+    ...(gained.points ? { points: gained.points } : {}),
+    ...(account ? { account: { paid, gained, ...acquired } } : {}),
+    ...(op === 'exchange' ? { exchange: true } : {}),
+    ...(op === 'use' && !pending ? { scroll: move.card } : {}),
+    ...(source ? { source } : {}),
+    ...(op === 'buy' && !pending ? { purchased: move.card } : {}),
+    intermediate,
+    revealed: revealsNewInformation(s, next),
+  }
+}
+
 export function simulate(s, m, record = false) {
   const next = structuredClone({ ...s, log: [] })
   applyMove(next, m)
-  if (record) {
-    const p = actor(s),
-      after = next.ps[s.p]
-    const changes = [...resources, ...money, 'swap', 'points'].flatMap((k) => {
-      const diff = after[k] - p[k]
-      return diff ? [names[k] + (diff > 0 ? '+' : '') + diff] : []
-    })
-    let text = m.title
-    if (
-      m.id.startsWith('well:') ||
-      m.id.startsWith('train:') ||
-      m.id.startsWith('take:') ||
-      m.id.startsWith('goods:')
-    )
-      text += ' · ' + m.info
-    if (m.id.startsWith('pay:')) text = '支付 ' + text
-    if (m.id.startsWith('put:') || m.id.startsWith('collect:')) text += '，点亮' + names[top(s, m.i)] + '灯'
-    if (m.id.startsWith('start:')) text = '选择' + text + '初始牌'
-    if (m.id === 'use') text += ' · ' + m.info
-    next.log = [...s.log, { p: s.p, turn: s.phase === 'start' ? -1 : s.turn, text, change: changes.join('  ') }]
-  }
+  if (record) next.log = [...s.log, moveRecord(s, m, next)]
   return next
 }
 export function play(s, id) {

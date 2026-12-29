@@ -14,34 +14,60 @@
   <body>
     <svg aria-hidden="true" width="0" height="0" style="position:absolute">
       <defs>
-        <!-- Only blue sky inside the castle part of the board. Exclude the score track and training area. -->
+        <!-- These curves run on the illustrated layers only. Keep the dark outlines
+             while lifting the paper, and correct the uneven blue wash above the roofs. -->
         <filter id="castle-sky" color-interpolation-filters="sRGB" primitiveUnits="objectBoundingBox">
-          <feGaussianBlur in="SourceGraphic" stdDeviation=".0019 .0055" result="soft" />
-          <feColorMatrix in="SourceGraphic" x="0" y=".085" width=".704" height=".55" result="sky"
+          <!-- Let the table's smooth sky gradient show through blue paper only.
+               Keep the well, birds, clouds and other printed details opaque. -->
+          <feColorMatrix in="SourceGraphic" x=".002" y=".083" width=".702" height=".55" result="sky"
             values="0 0 0 0 0
                     0 0 0 0 0
                     0 0 0 0 0
-                   -8 0 9 0 -1.24" />
-          <feColorMatrix in="soft" result="blue"
-            values=".89 0 0 0 .044
-                    0 .95 0 0 .070
-                    0 0 .96 0 .098
-                    0 0 0 .78 0" />
-          <feComposite in="blue" in2="sky" operator="in" />
-          <feComposite in2="SourceGraphic" operator="over" />
-        </filter>
-        <!-- Lift only the gray midtones around the resource tracks, keeping lines and white slots intact. -->
-        <filter id="estate-paper" color-interpolation-filters="sRGB" primitiveUnits="objectBoundingBox">
-          <feFlood x=".047" y=".308" width=".79" height=".565" />
-          <feGaussianBlur stdDeviation=".04" result="fade" />
-          <feColorMatrix in="SourceGraphic" type="luminanceToAlpha" />
-          <feComponentTransfer result="gray">
-            <feFuncA type="table" tableValues="0 0 0 0 0 0 .08 .26 .38 .36 .11 0 0" />
+                   -9.8 0 10.8 0 -1.24" />
+          <feFlood x=".002" y=".105" width=".164" height=".193" result="well" />
+          <feFlood x=".152" y=".11" width=".028" height=".086" />
+          <feComposite in2="well" operator="over" result="excludeWell" />
+          <feComposite in="sky" in2="excludeWell" operator="out" result="paper" />
+          <!-- The two board folds also cross the sky. Stop at the clouds. -->
+          <feFlood x=".3268" y=".083" width=".0025" height=".073" result="leftFold" />
+          <feFlood x=".663" y=".083" width=".003" height=".49" result="rightFold" />
+          <feMerge result="wash">
+            <feMergeNode in="paper" />
+            <feMergeNode in="leftFold" />
+            <feMergeNode in="rightFold" />
+          </feMerge>
+          <feComponentTransfer in="SourceGraphic">
+            <feFuncR type="table" tableValues=".01 .102 .25 .4 .552 .692 .813 .923 1" />
+            <feFuncG type="table" tableValues=".01 .103 .26 .419 .566 .702 .817 .92 1" />
+            <feFuncB type="table" tableValues=".02 .119 .28 .427 .567 .713 .841 .94 1" />
           </feComponentTransfer>
-          <feComposite in="gray" in2="fade" operator="in" result="background" />
-          <feFlood flood-color="#fffbed" />
-          <feComposite in2="background" operator="in" />
-          <feComposite in2="SourceGraphic" operator="over" />
+          <feColorMatrix type="saturate" values="1.09" />
+          <feComposite in2="wash" operator="out" />
+        </filter>
+        <!-- The domain photograph is much darker in its blue half. -->
+        <filter id="estate-paper" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0 .146 .332 .482 .604 .72 .817 .926 1" />
+            <feFuncG type="table" tableValues="0 .15 .337 .488 .61 .721 .825 .927 1" />
+            <feFuncB type="table" tableValues=".02 .162 .341 .497 .61 .72 .817 .92 1" />
+          </feComponentTransfer>
+          <feColorMatrix type="saturate" values="1.09" />
+        </filter>
+        <!-- Apply the contrast curve after the browser has scaled the small tiles. -->
+        <filter id="printed-tile" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0 .074 .23 .428 .63 .78 .897 .977 1" />
+            <feFuncG type="table" tableValues="0 .08 .241 .44 .634 .784 .91 .985 1" />
+            <feFuncB type="table" tableValues="0 .095 .261 .449 .651 .791 .918 .99 1" />
+          </feComponentTransfer>
+          <feColorMatrix type="saturate" values="1.1" />
+        </filter>
+        <filter id="printed-card" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0 .087 .274 .494 .653 .764 .855 .95 1" />
+            <feFuncG type="table" tableValues="0 .078 .266 .477 .621 .74 .851 .95 1" />
+            <feFuncB type="table" tableValues=".01 .092 .294 .492 .635 .75 .859 .96 1" />
+          </feComponentTransfer>
         </filter>
       </defs>
     </svg>
