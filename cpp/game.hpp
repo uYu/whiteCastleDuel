@@ -160,12 +160,15 @@ inline const Frame& menu(const State& s) { return s.queue.front(); }
 inline Id top(const State& s, int i) { return s.spots[i].empty() ? db[s.bases[i]].color : s.spots[i].back(); }
 List<Id,36> unflipped(const Player& p);
 Amount income(const Player& p, int c);
+inline int resourceScore(int n) { return n == 7 ? 2 : n >= 3; }
 Score score(const Player& p);
 Result result(const State& s);
 State create(std::uint32_t seed=1, int first=1, bool promo=false);
 State publicState(const State& s);
 bool revealed(const State& before, const State& after);
 std::vector<Cost> payments(const Player& p, const Cost& cost);
+// Reuse the legal-move buffer. Unaffordable moves append to blocked, if supplied.
+void choicesInto(std::vector<Move>& out, const State& s, bool exchanges=true, bool swaps=true, std::vector<Move>* blocked=nullptr);
 std::vector<Move> choices(const State& s, bool exchanges=true, bool swaps=true, std::vector<Move>* blocked=nullptr);
 // branch takes a move from choices(s). Use play for untrusted external action IDs.
 State branch(const State& s, const Move& m);

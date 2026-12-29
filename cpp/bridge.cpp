@@ -1,6 +1,9 @@
 #include "bridge.hpp"
 #include "game.hpp"
 #include "search.hpp"
+#include "pair_model.hpp"
+#include "policy.hpp"
+#include "zero.hpp"
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -458,13 +461,17 @@ State readState(const Json& x) {
 
 SearchOptions readOptions(const Json& request) {
     SearchOptions options;
+    options.wideReview = request.flag("wideReview");
+    options.widerReview = request.flag("widerReview");
     const Json* rounds = request.find("reviewRounds");
     if (!rounds || std::holds_alternative<string>(rounds->data)) {
         require(!rounds || rounds->text() == "timed", "Invalid reviewRounds");
         options.timed = true;
         options.timeMs = 1000;
     } else {
-        options.reviewRounds = rounds->integer(0, std::numeric_limits<int>::max() / 72);
+        // Allow for all simulated turns across all candidates in stats.turns.
+        const int count = options.widerReview ? widerCount : (options.wideReview ? wideCount : 3);
+        options.reviewRounds = rounds->integer(0, std::numeric_limits<int>::max() / (24 * count));
     }
     if (const auto* ms = request.find("timeMs")) {
         options.timeMs = ms->as<double>();
@@ -474,6 +481,13 @@ SearchOptions readOptions(const Json& request) {
     options.detail = request.flag("detail");
     options.challenge = request.flag("challenge");
     options.historyHeuristic = request.flag("historyHeuristic");
+    options.valueModel = request.flag("valueModel");
+    options.leafModel = request.flag("leafModel");
+    options.pairLeaf = request.flag("pairLeaf");
+    options.policy = request.flag("policy");
+    options.endgame = request.flag("endgame");
+    options.reviewCache = request.flag("reviewCache");
+    options.deeperTree = request.flag("deeperTree");
     options.openingMultiPV = request.flag("openingMultiPV");
     options.transpositions = request.flag("transpositions");
     options.adaptiveTree = request.flag("adaptiveTree");
@@ -491,7 +505,16 @@ Json runPlan(const State& state, const SearchOptions& options) {
     Json::Object stats{{"visits",v.visits},{"nodes",v.nodes},{"rootMoves",v.rootMoves},
                        {"maxDepth",v.maxDepth},{"maxOutcomes",v.maxOutcomes},
                        {"turns",v.turns},{"completed",v.completed},{"changed",v.changed}};
-    if (options.treeMs) stats.emplace("treeMs",v.treeMs);
+    if (options.treeMs || options.wideReview || options.widerReview || options.deeperTree) stats.emplace("treeMs",v.treeMs);
+    if (options.wideReview || options.widerReview || options.deeperTree) {
+        stats.emplace("reviewed",v.reviewed);
+        stats.emplace("chosenRank",v.chosenRank);
+    }
+    if (options.valueModel) stats.emplace("valueCalls",v.valueCalls);
+    if (options.leafModel) stats.emplace("leafCalls",v.leafCalls);
+    if (options.pairLeaf) stats.emplace("pairLeafCalls",v.pairLeafCalls);
+    if (options.policy) stats.emplace("policyCalls",v.policyCalls);
+    if (options.endgame) stats.emplace("wideReplies",v.wideReplies);
     if (options.adaptiveTree) stats.emplace("stable",v.stable);
     if (options.mlmc) {
         stats.emplace("corrections",v.corrections);
@@ -575,13 +598,82 @@ State initial(const Json& request) {
                   first ? first->integer(0,1) : 1, request.flag("promo"));
 }
 
+// Evaluate teacher paths with the same feature extractor and masked board
+// used at tree leaves. A candidate ends immediately before the End action.
+Json pairFeatures(const State& state, const Json& request) {
+    const auto& paths = request.at("candidates").items();
+    require(!paths.empty() && paths.size() <= 3, "Expected 1 to 3 candidates");
+    const State start = publicState(state);
+    const int who = start.p;
+    require(phase(start) != Phase::Start && phase(start) != Phase::Done, "Expected an active turn");
+    return {{"samples",array(paths,[&](const Json& path) {
+        const auto& steps = path.items();
+        require(!steps.empty() && steps.size() <= 32 && steps.back().text() == "end", "Incomplete turn");
+        auto z = start;
+        for (size_t i = 0; i + 1 < steps.size(); ++i) {
+            require(steps[i].text() != "end", "Candidate spans multiple turns");
+            z = play(z,steps[i].text());
+        }
+        require(phase(z) == Phase::Finish, "Incomplete candidate");
+        const PairInput input(z);
+        return Json{{"x",Json::Array{values(input.sides[who]),values(input.sides[1-who])}},
+                    {"margin",who ? -input.margin : input.margin},
+                    {"prediction",input.predict(who)},{"previous",ValueInput(z).predict(who)}};
+    })}};
+}
+
+Json runZero(const State& s, const Json& request) {
+    ZeroOptions options;
+    if (const auto* n=request.find("simulations")) options.simulations=n->integer(1,8192);
+    if (const auto* ms=request.find("timeMs")) {
+        options.timeMs=ms->as<double>();
+        require(options.timeMs>0 && !request.find("simulations"),"Specify one Zero budget");
+    }
+    if (const auto* seed=request.find("seed")) options.seed=seed->integer<std::uint32_t>(0,UINT32_MAX);
+    options.noise=request.flag("noise");
+    const auto start=Clock::now();
+    const auto a=zeroPlan(s,options);
+    const auto& t=a.stats;
+    Json::Object stats{{"nodes",t.nodes},{"visits",t.visits},{"policyCalls",t.policyCalls},
+        {"valueCalls",t.valueCalls},{"maxDepth",t.maxDepth},{"rootMoves",t.rootMoves},
+        {"terminals",t.turns},{"maxOutcomes",t.maxOutcomes},{"completed",0}};
+    Json::Object out{{"path",values(a.path)},{"stats",std::move(stats)},{"learned",a.learned},
+        {"ms",std::chrono::duration<double,std::milli>(Clock::now()-start).count()}};
+    if (request.flag("detail")) {
+        out.emplace("visits",values(a.visits));
+        out.emplace("priors",values(a.priors));
+        out.emplace("q",values(a.q));
+        out.emplace("candidates",array(a.candidates,[](const Path& p){return values(p);}));
+        out.emplace("v",values(a.state));
+        out.emplace("x",array(a.features,[](const auto& x){return values(x);}));
+        out.emplace("prediction",a.prediction);
+    }
+    return out;
+}
+
+Json checkZero(const Json& request) {
+    auto read=[](const Json& raw,auto& dst) {
+        auto& xs=raw.items();
+        require(xs.size()==dst.size(),"Wrong Zero feature dimensions");
+        for (size_t i=0; i<xs.size(); ++i) dst[i]=xs[i].integer(-32768,32767);
+    };
+    ZeroState v;
+    ZeroAction x;
+    read(request.at("v"),v);
+    read(request.at("x"),x);
+    auto y=zeroPredict(v,x);
+    return {{"logit",y[0]},{"value",y[1]}};
+}
+
 string dispatch(const Json& request) {
     const string& op = request.at("op").text();
     require(op == "create" || op == "replay" || op == "choices" || op == "score" ||
-            op == "play" || op == "trace" || op == "plan" || op == "selfplay", "Unknown operation");
+            op == "play" || op == "trace" || op == "plan" || op == "selfplay" ||
+            op == "valueSamples" || op == "pairFeatures" || op == "policySamples" || op == "zeroPlan" || op == "zeroPredict", "Unknown operation");
     State state = initial(request);
     string out;
     const bool trace = op == "trace";
+    Json::Array samples;
     if (trace) {
         out = "{\"trace\":[";
         write(out, snapshot(state));
@@ -589,6 +681,12 @@ string dispatch(const Json& request) {
     if (const auto* moves = request.find("moves")) {
         require(moves->items().size() <= 4096, "Too many moves");
         for (const auto& id : moves->items()) {
+            if (op == "valueSamples" && id.text() == "end" && state.turn < 23) {
+                const ValueInput x(state);
+                samples.emplace_back(Json{{"x",Json::Array{values(x.sides[0]),values(x.sides[1])}},
+                    {"turn",state.turn},{"margin",x.margin},{"prediction",x.predict(0)},
+                    {"heuristic",value(state,0)-value(state,1)}});
+            }
             state = play(state, id.text());
             if (trace) {
                 out += ',';
@@ -597,6 +695,24 @@ string dispatch(const Json& request) {
         }
     }
     if (trace) out += "]}";
+    else if (op == "zeroPlan") write(out,runZero(state,request));
+    else if (op == "zeroPredict") write(out,checkZero(request));
+    else if (op == "policySamples") {
+        Path path;
+        for (const auto& step : request.at("path").items()) path.push_back(step.text());
+        write(out, Json{{"samples",array(policySamples(state,path),[](const PolicySample& group) {
+            PolicyInput::Anchor anchor;
+            return Json{{"target",group.target},{"choices",array(group.choices,[&](const auto& choice) {
+                return Json{{"id",choice.id},{"x",values(choice.input.x)},{"logit",choice.input.logit(&anchor)}};
+            })}};
+        })}});
+    }
+    else if (op == "pairFeatures") write(out, pairFeatures(state, request));
+    else if (op == "valueSamples") {
+        require(phase(state) == Phase::Done && samples.size() == 23, "Expected a complete game");
+        write(out, Json{{"samples",std::move(samples)},
+            {"points",Json::Array{score(state.ps[0]).total,score(state.ps[1]).total}}});
+    }
     else if (op == "plan") write(out, runPlan(state, readOptions(request)));
     else if (op == "selfplay") write(out, selfPlay(state, readOptions(request)));
     else {

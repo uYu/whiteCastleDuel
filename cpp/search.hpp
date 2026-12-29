@@ -5,8 +5,10 @@
 
 namespace himeji {
 
-// Original v0.6 expert. reviewRounds=0 uses the fixed 13/40-visit tree.
-// A timed review includes the root search in the same soft deadline.
+// The default tree uses 13/40 visits. A timed review includes the root
+// search in the same soft deadline. Width and depth experiments are opt-in.
+constexpr int wideCount = 6;
+constexpr int widerCount = 12;
 struct SearchOptions {
     int reviewRounds = 0;
     double timeMs = 0;
@@ -19,6 +21,13 @@ struct SearchOptions {
     bool mlmc = false;
     bool openingMultiPV = false;
     bool challenge = false, historyHeuristic = false;
+    bool valueModel = false;
+    bool leafModel = false;
+    bool pairLeaf = false;
+    bool policy = false;
+    bool endgame = false;
+    bool wideReview = false, widerReview = false, deeperTree = false;
+    bool reviewCache = false; // policy review only, after sampling reveals
 };
 
 using Path = std::vector<std::string>;
@@ -41,6 +50,12 @@ struct SearchStats {
     int challengeRounds = 0, challengeReplies = 0;
     double challengeMs = 0;
     int historyUpdates = 0, historyReorders = 0, historyPromotions = 0;
+    int valueCalls = 0;
+    int leafCalls = 0;
+    int pairLeafCalls = 0;
+    int policyCalls = 0;
+    int wideReplies = 0;
+    int reviewed = 0, chosenRank = 0;
 };
 
 struct SearchResult {

@@ -100,7 +100,6 @@ void addIcons(Icons& v, const Icons& i) {
   v.white += i.white;
   v.endPoints += i.endPoints;
 }
-int resourceScore(int n) { return n == 7 ? 2 : n >= 3; }
 }
 
 Amount income(const Player& p, int c) {
@@ -195,24 +194,30 @@ bool revealed(const State& before, const State& after) {
 }
 
 namespace {
+bool coversFixed(const Player& p, const Cost& c) {
+  return p.food>=c.food && p.iron>=c.iron && p.pearl>=c.pearl && p.coin>=c.coin &&
+         p.seal>=c.seal && p.swap>=c.swap && p.points>=c.points;
+}
+
 // Only pay menus need a vector of splits. While generating moves, retain
 // the first bill and the number of ways, so the hot path avoids allocation.
 // JS builds trade costs with "any" first and "mixed" second. For each key
 // the amount of the first resource increases from zero.
 template<class Emit>
 void forPayments(const Player& p, const Cost& c, Emit emit) {
-  if (p.food<c.food || p.iron<c.iron || p.pearl<c.pearl || p.coin<c.coin ||
-      p.seal<c.seal || p.swap<c.swap || p.points<c.points) return;
+  if (!coversFixed(p,c)) return;
   if (!c.any && !c.mixed) { emit(c); return; }
+  const int minCoin=std::max(0,c.mixed-p.seal), maxCoin=std::min(c.mixed,p.coin);
+  if (minCoin>maxCoin) return;
   Cost bill=c;
   bill.any=bill.mixed=0;
-  for (int f=0; f<=std::min(c.any,p.food); ++f) {
+  for (int f=std::max(0,c.any-p.iron-p.pearl); f<=std::min(c.any,p.food); ++f) {
     bill.food=c.food+f;
     const int left=c.any-f;
     for (int i=std::max(0,left-p.pearl); i<=std::min(left,int(p.iron)); ++i) {
       bill.iron=c.iron+i;
       bill.pearl=c.pearl+left-i;
-      for (int coins=std::max(0,c.mixed-p.seal); coins<=std::min(c.mixed,p.coin); ++coins) {
+      for (int coins=minCoin; coins<=maxCoin; ++coins) {
         bill.coin=c.coin+coins;
         bill.seal=c.seal+c.mixed-coins;
         emit(bill);
@@ -220,6 +225,49 @@ void forPayments(const Player& p, const Cost& c, Emit emit) {
     }
   }
 }
+
+// At most five goods are required by today's cards. Counts saturate by
+// stock at five, so this table needs only 6^4 bytes, independent of money.
+struct AnyCounts {
+  static constexpr int maxAny=5;
+  Id ways[maxAny+1][maxAny+1][maxAny+1][maxAny+1]{};
+  constexpr AnyCounts() {
+    for (int f=0; f<=maxAny; ++f) for (int i=0; i<=maxAny; ++i) for (int p=0; p<=maxAny; ++p)
+      for (int a=0; a<=f; ++a) for (int b=0; b<=i; ++b) for (int c=0; c<=p && a+b+c<=maxAny; ++c)
+        ++ways[a+b+c][f][i][p];
+  }
+  int count(const Player& p, int n) const {
+    return ways[n][std::min<int>(p.food,maxAny)][std::min<int>(p.iron,maxAny)][std::min<int>(p.pearl,maxAny)];
+  }
+};
+constexpr AnyCounts anyCounts;
+
+// The first split minimizes food, then iron, then coins. The two groups
+// are independent, so multiply their counts without enumerating the bills.
+void priceMove(const Player& p, Move& m) {
+  const auto& c=m.cost;
+  if (c.any>AnyCounts::maxAny || c.mixed>3) {
+    forPayments(p,c,[&](const Cost& bill){if (!m.ways++) m.bill=bill;});
+    return;
+  }
+  if (!coversFixed(p,c)) return;
+  if (!c.any && !c.mixed) { m.bill=c; m.ways=1; return; }
+  const int coins=std::max(0,c.mixed-p.seal), last=std::min(c.mixed,p.coin);
+  if (coins>last) return;
+  const int count=c.any ? anyCounts.count(p,c.any) : 1;
+  if (!count) return;
+  m.ways=count*(last-coins+1);
+  m.bill=c;
+  m.bill.any=m.bill.mixed=0;
+  const int pearl=std::min(c.any,p.pearl);
+  const int iron=std::min<int>(c.any-pearl,p.iron);
+  m.bill.food+=c.any-pearl-iron;
+  m.bill.iron+=iron;
+  m.bill.pearl+=pearl;
+  m.bill.coin+=coins;
+  m.bill.seal+=c.mixed-coins;
+}
+
 Cost single(int key, int amount) {
   Cost c{};
   c[key]=amount;
@@ -239,22 +287,33 @@ std::vector<Cost> payments(const Player& p, const Cost& cost) {
 
 std::vector<Move> choices(const State& s, bool exchanges, bool swaps, std::vector<Move>* blocked) {
   std::vector<Move> out;
+  choicesInto(out,s,exchanges,swaps,blocked);
+  return out;
+}
+
+void choicesInto(std::vector<Move>& out, const State& s, bool exchanges, bool swaps, std::vector<Move>* blocked) {
+  out.clear();
   const Phase kind=phase(s);
-  if (kind==Phase::Done) return out;
+  if (kind==Phase::Done) return;
   const Player& p=actor(s);
   const Frame& t=menu(s);
   const int discount=(t.less==1);
   out.reserve(kind==Phase::Move ? 32 : 8);
-  auto add=[&](Op op, int a=0, int b=0, Cost cost={}) {
+  auto add=[&](Op op, int a=0, int b=0) {
+    out.push_back({op,static_cast<Id>(a),static_cast<Id>(b)});
+  };
+  auto addPaid=[&](Op op, int a, int b, Cost cost) {
     Move m{op,static_cast<Id>(a),static_cast<Id>(b),cost,{},0};
-    forPayments(p,cost,[&](const Cost& bill){
-      if (!m.ways++) m.bill=bill;
-    });
+    priceMove(p,m);
     if (m.ways) out.push_back(m);
     else if (blocked) blocked->push_back(m);
   };
+  auto addFixed=[&](Op op, int a, int b, Cost cost, bool canPay) {
+    if (canPay) out.push_back({op,static_cast<Id>(a),static_cast<Id>(b),cost,cost});
+    else if (blocked) blocked->push_back({op,static_cast<Id>(a),static_cast<Id>(b),cost,{},0});
+  };
   if (exchanges && p.seal>=2 && kind!=Phase::Start && kind!=Phase::Discard && kind!=Phase::Pay)
-    for (int i=0; i<3; ++i) if (p[i]<7) add(Op::Exchange,i,0,single(4,2));
+    for (int i=0; i<3; ++i) if (p[i]<7) addFixed(Op::Exchange,i,0,single(4,2),true);
 
   bool optional=false;
   switch (kind) {
@@ -262,9 +321,19 @@ std::vector<Move> choices(const State& s, bool exchanges, bool swaps, std::vecto
       for (auto id : s.starts) add(Op::Start,id);
       break;
     case Phase::Move:
-      if (swaps && p.swap && !s.swapped)
-        for (int a=0; a<5; ++a)
-          for (int b=a+1; b<6; ++b) add(Op::Swap,a,b,single(5,1));
+      if (swaps && p.swap && !s.swapped) {
+        // All 15 pairs have the same unique payment, in (a,b) generation order.
+        static constexpr auto pairs=[] {
+          std::array<Move,15> moves{};
+          Cost cost{};
+          cost.swap=1;
+          int i=0;
+          for (Id a=0; a<5; ++a)
+            for (Id b=a+1; b<6; ++b) moves[i++]={Op::Swap,a,b,cost,cost};
+          return moves;
+        }();
+        out.insert(out.end(),pairs.begin(),pairs.end());
+      }
       for (int i=0; i<6; ++i) {
         const auto& pile=s.spots[i];
         if (s.turn>=12) {
@@ -278,13 +347,13 @@ std::vector<Move> choices(const State& s, bool exchanges, bool swaps, std::vecto
     case Phase::Action:
       for (auto r : s.left) {
         if (r<6) add(Op::Act,r);
-        else if (const Id id=s.decks[r-6].front()) add(Op::Act,r,0,db[id].price);
+        else if (const Id id=s.decks[r-6].front()) addPaid(Op::Act,r,0,db[id].price);
         add(Op::Well,r);
       }
       break;
     case Phase::Scroll:
       optional=true;
-      add(Op::Use,0,0,db[t.id].scrollCost);
+      addPaid(Op::Use,0,0,db[t.id].scrollCost);
       break;
     case Phase::Pay: {
       Id i=0;
@@ -304,34 +373,41 @@ std::vector<Move> choices(const State& s, bool exchanges, bool swaps, std::vecto
       optional=true;
       if (remaining(p))
         for (int i=0; i<6; ++i)
-          if (count(s.ps[0].garden,i)+count(s.ps[1].garden,i)<columns[i].capacity)
-            add(Op::Plant,i,0,single(0,columns[i].food-discount));
+          if (count(s.ps[0].garden,i)+count(s.ps[1].garden,i)<columns[i].capacity) {
+            const auto price=single(0,columns[i].food-discount);
+            addFixed(Op::Plant,i,0,price,p.food>=price.food);
+          }
       break;
     case Phase::Train:
       optional=true;
       if (remaining(p))
         for (int i=0; i<2; ++i) {
           const Card& yard=db[s.yards[i]];
-          if (count(s.ps[0].training,i)+count(s.ps[1].training,i)<yard.capacity)
-            for (int j=0; j<2; ++j) add(Op::Train,i,j,single(1,yard.cost.iron-discount));
+          if (count(s.ps[0].training,i)+count(s.ps[1].training,i)<yard.capacity) {
+            const auto price=single(1,yard.cost.iron-discount);
+            for (int j=0; j<2; ++j) addFixed(Op::Train,i,j,price,p.iron>=price.iron);
+          }
         }
       break;
     case Phase::Court:
       optional=true;
       for (int i=0; i<2; ++i) if (p.path<0 || p.path==i)
-        for (const auto& step : steps) if (p.step+step.move<=7)
-          add(Op::Climb,i,p.step+step.move,single(2,step.pearl-discount));
+        for (const auto& step : steps) if (p.step+step.move<=7) {
+          const auto price=single(2,step.pearl-discount);
+          addFixed(Op::Climb,i,p.step+step.move,price,p.pearl>=price.pearl);
+        }
       break;
     case Phase::Trade: case Phase::Buy: case Phase::Free:
       optional=true;
       for (int i=0; i<3; ++i) if (const Id id=s.decks[i].front()) {
-        Cost c=kind==Phase::Free ? Cost{} : db[id].price;
+        if (kind==Phase::Free) { add(Op::Buy,i); continue; }
+        Cost c=db[id].price;
         if (kind==Phase::Trade) c.any=1-discount;
-        add(Op::Buy,i,0,c);
+        addPaid(Op::Buy,i,0,c);
       }
       if (kind==Phase::Trade)
         for (int i=0; i<2; ++i) if (const Id id=s.goods[i].front())
-          add(Op::Goods,i,0,single(7,db[id].cost.any-discount));
+          addPaid(Op::Goods,i,0,single(7,db[id].cost.any-discount));
       break;
     case Phase::Light:
       optional=true;
@@ -350,17 +426,46 @@ std::vector<Move> choices(const State& s, bool exchanges, bool swaps, std::vecto
   }
   if (t.origin>=0 || kind==Phase::Pay) add(Op::Back);
   else if (optional) add(Op::Skip);
-  return out;
 }
 
 namespace {
+void capResources(Player& p) {
+  p.food=std::min<int>(p.food,7);
+  p.iron=std::min<int>(p.iron,7);
+  p.pearl=std::min<int>(p.pearl,7);
+  p.swap=std::min<int>(p.swap,2);
+}
+
 void grant(State& s, const Amount& fixed) {
+  // This reward is next in line unless an existing surplus forces a discard.
+  Player& p=actor(s);
+  if (p.coin+p.seal<=10) {
+    credit(p,fixed);
+    capResources(p);
+    return;
+  }
   Frame frame{Phase::Credit};
   frame.fixed=fixed;
   s.queue.push_front(frame);
 }
 void enqueue(State& s, const Card::Effects& effects, int origin=-1) {
-  for (int i=effects.size()-1; i>=0; --i) {
+  auto& q=s.queue;
+  if (q.size()+effects.size()>int(q.data.size())) throw std::length_error("Game queue overflow");
+  // Consume immediate rewards in order. A new discard interrupts the chain.
+  Player& p=actor(s);
+  int first=0;
+  while (first<effects.size() && p.coin+p.seal<=10) {
+    const auto& e=effects[first];
+    if (e.kind!=Phase::Credit && e.kind!=Phase::Lit) break;
+    credit(p,e.kind==Phase::Lit ? income(p,e.c) : e.fixed);
+    capResources(p);
+    ++first;
+  }
+  const int n=effects.size()-first;
+  if (!n) return;
+  if (!q.empty()) std::move_backward(q.begin(),q.end(),q.end()+n);
+  q.len+=n;
+  for (int i=first; i<effects.size(); ++i) {
     const auto& effect=effects[i];
     Frame frame{effect.kind};
     frame.origin=static_cast<std::int8_t>(origin);
@@ -368,7 +473,7 @@ void enqueue(State& s, const Card::Effects& effects, int origin=-1) {
     frame.n=effect.n;
     frame.c=effect.c;
     frame.fixed=effect.fixed;
-    s.queue.push_front(frame);
+    q[i-first]=frame;
   }
 }
 void purchase(State& s, int i) {
@@ -390,12 +495,9 @@ void settle(State& s) {
     if (t.kind==Phase::Lit || t.kind==Phase::Credit) {
       credit(p,t.kind==Phase::Lit ? income(p,t.c) : t.fixed);
       q.pop_front();
-      p.food=std::min<int>(p.food,7);
-      p.iron=std::min<int>(p.iron,7);
-      p.pearl=std::min<int>(p.pearl,7);
-      p.swap=std::min<int>(p.swap,2);
+      capResources(p);
     } else if (t.origin<0 &&
-        ((t.kind==Phase::Up && unflipped(p).empty()) ||
+        ((t.kind==Phase::Up && std::all_of(p.cards.begin(),p.cards.end(),[&](Id id){return p.up.contains(id);})) ||
          ((t.kind==Phase::Take || t.kind==Phase::Combo) && !s.lamps[0] && !s.lamps[1] && !s.lamps[2]))) {
       q.pop_front();
     } else break;
@@ -408,32 +510,36 @@ void removeId(List<Id,N>& list, Id id) {
   throw std::logic_error("Missing game reference");
 }
 
-void apply(State& s, const Move& m, const Cost* paid=nullptr) {
+void apply(State& s, const Move& m) {
   Player& p=actor(s);
-  if (!paid && m.ways>1) {
+  if (m.ways>1) {
     Frame pay{Phase::Pay};
     pay.move={m.op,m.a,m.b,m.cost,{},0};
     s.queue.push_front(pay);
     return;
   }
   // Payment menus defer both charging and taking the pending action.
-  if (m.op==Op::Pay) {
+  Op op=m.op;
+  Id a=m.a,b=m.b;
+  if (op==Op::Pay) {
     const auto pending=s.queue.pop_front();
-    apply(s,pending.move,&m.bill);
-    return;
+    op=pending.move.op;
+    a=pending.move.a;
+    b=pending.move.b;
   }
-  const Cost& c=paid ? *paid : m.bill;
-  p.food-=c.food;
-  p.iron-=c.iron;
-  p.pearl-=c.pearl;
-  p.coin-=c.coin;
-  p.seal-=c.seal;
-  p.swap-=c.swap;
-  p.points-=c.points;
-  const Id a=m.a,b=m.b;
-  if (m.op==Op::Exchange) { ++p[a]; return; }
+  const Cost& c=m.bill;
+  if (c.food | c.iron | c.pearl | c.coin | c.seal | c.swap | c.points) {
+    p.food-=c.food;
+    p.iron-=c.iron;
+    p.pearl-=c.pearl;
+    p.coin-=c.coin;
+    p.seal-=c.seal;
+    p.swap-=c.swap;
+    p.points-=c.points;
+  }
+  if (op==Op::Exchange) { ++p[a]; return; }
   const auto t=s.queue.empty() ? Frame{} : s.queue.pop_front();
-  switch (m.op) {
+  switch (op) {
     case Op::Back:
       if (t.origin>=0) {
         const auto before=s.left;
@@ -456,7 +562,7 @@ void apply(State& s, const Move& m, const Cost* paid=nullptr) {
       break;
     case Op::Put: case Op::Collect: {
       const Id color=top(s,a);
-      if (m.op==Op::Put) {
+      if (op==Op::Put) {
         --p.tokens[b];
         s.spots[a].push_back(b);
       } else ++p.tokens[s.spots[a].pop_back()];
@@ -469,12 +575,19 @@ void apply(State& s, const Move& m, const Cost* paid=nullptr) {
     }
     case Op::Act: case Op::Well:
       removeId(s.left,a);
-      if (m.op==Op::Well) s.queue.push_front({Phase::Well,static_cast<std::int8_t>(a),0});
+      if (op==Op::Well) s.queue.push_front({Phase::Well,static_cast<std::int8_t>(a),0});
       else if (a<6) enqueue(s,db[s.actions[a]].action,a);
       else purchase(s,a-6);
       break;
     case Op::Discard: --p[a]; break;
-    case Op::Gain: grant(s,single(a,1)); break;
+    case Op::Gain: {
+      if (p.coin+p.seal>10) { grant(s,single(a,1)); break; }
+      auto& n=p[a];
+      if (n==UINT8_MAX) throw std::overflow_error("Resource counter overflow");
+      ++n;
+      capResources(p);
+      break;
+    }
     case Op::Use: enqueue(s,db[t.id].scroll); break;
     case Op::Plant: {
       p.garden.push_back(a);
