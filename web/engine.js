@@ -477,8 +477,10 @@ function settle(s) {
   if (!s.queue.length && s.phase === 'action' && !s.left.length) s.phase = 'finish'
 }
 function purchase(s, i) {
-  const id = s.decks[i].shift()
-  actor(s).cards.push(id)
+  const id = s.decks[i][0]
+  s.decks = s.decks.slice()
+  s.decks[i] = s.decks[i].slice(1)
+  actor(s).cards = actor(s).cards.concat(id)
   s.queue.unshift({ kind: 'scroll', id })
 }
 function applyMove(s, m, paid) {
@@ -501,7 +503,7 @@ function applyMove(s, m, paid) {
   }
   switch (op) {
     case 'start':
-      p.lamps.push(a)
+      p.lamps = p.lamps.concat(a)
       s.starts = s.starts.filter((id) => id !== a)
       plus(p, db[a].initial)
       if (s.p === s.first) {
@@ -510,12 +512,16 @@ function applyMove(s, m, paid) {
       } else s.p = s.first
       break
     case 'swap':
+      s.actions = s.actions.slice()
       ;[s.actions[a], s.actions[b]] = [s.actions[b], s.actions[a]]
       s.swapped = true
       break
     case 'put':
     case 'collect': {
       const c = top(s, +a)
+      p.tokens = { ...p.tokens }
+      s.spots = s.spots.slice()
+      s.spots[a] = s.spots[a].slice()
       if (op === 'put') {
         p.tokens[b]--
         s.spots[a].push(b)
@@ -543,16 +549,16 @@ function applyMove(s, m, paid) {
       enqueue(s, db[t.id].scroll)
       break
     case 'plant':
-      p.garden.push(+a)
+      p.garden = p.garden.concat(+a)
       enqueue(s, gardenEffect(s, +a))
       break
     case 'train':
-      p.training.push(+a)
+      p.training = p.training.concat(+a)
       enqueue(s, db[s.yards[a]].chooseOne[b])
       break
     case 'climb':
       p.path = +a
-      s.ps[1 - s.p].path = 1 - p.path
+      s.ps[1 - s.p] = { ...s.ps[1 - s.p], path: 1 - p.path }
       p.step = +b
       enqueue(s, climbEffect(s, p.path, p.step))
       break
@@ -560,20 +566,24 @@ function applyMove(s, m, paid) {
       purchase(s, +a)
       break
     case 'goods':
-      p.goods.push(s.goods[a].shift())
+      p.goods = p.goods.concat(s.goods[a][0])
+      s.goods = s.goods.slice()
+      s.goods[a] = s.goods[a].slice(1)
       break
     case 'light':
       enqueue(s, income(p, a))
       break
     case 'take': {
       const id = s.lamps[a]
-      p.lamps.push(id)
-      s.lamps[a] = s.supply.shift() || null
+      p.lamps = p.lamps.concat(id)
+      s.lamps = s.lamps.slice()
+      s.lamps[a] = s.supply[0] || null
+      s.supply = s.supply.slice(1)
       if (t.kind === 'combo') enqueue(s, income(p, db[id].color))
       break
     }
     case 'up':
-      p.up.push(a)
+      p.up = p.up.concat(a)
       if (t.n > 1) enqueue(s, 'up')
       break
     case 'skip':
@@ -594,25 +604,12 @@ function applyMove(s, m, paid) {
   }
   settle(s)
 }
-// Search shares immutable board data and queue entries. Copy every collection
-// applyMove can mutate, including the other player's route on the first climb.
+// Only the active player's scalars and the queue change on most branches.
+// applyMove copies nested collections and the opposing player on first write.
 export function branch(s, m) {
-  const ps = s.ps.map((p) => ({ ...p }))
-  const p = ps[s.p]
-  p.tokens = { ...p.tokens }
-  for (const key of ['lamps', 'cards', 'up', 'goods', 'garden', 'training']) p[key] = p[key].slice()
-  const next = {
-    ...s,
-    ps,
-    log: [],
-    actions: s.actions.slice(),
-    spots: s.spots.map((pile) => pile.slice()),
-    decks: s.decks.map((pile) => pile.slice()),
-    goods: s.goods.map((pile) => pile.slice()),
-    lamps: s.lamps.slice(),
-    supply: s.supply.slice(),
-    queue: s.queue.slice(),
-  }
+  const ps = s.ps.slice()
+  ps[s.p] = { ...actor(s) }
+  const next = { ...s, ps, log: [], queue: s.queue.slice() }
   applyMove(next, m)
   return next
 }

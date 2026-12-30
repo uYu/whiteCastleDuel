@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>姬路城对决 · AI 换边对战</title>
+<style>
+* { box-sizing:border-box }
+:root { --ink:#192f39; --muted:#596e73; --a:#b53d27; --b:#176766; --line:#deded4; --paper:#fffefa }
+body { margin:0; color:var(--ink); background:#f4f2eb; font:15px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif; font-variant-numeric:tabular-nums }
+main { width:min(1120px,94%); margin:auto; padding:30px 0 70px }
+header,.row,.section-title,.filters,.brand,.metric,.key { display:flex; align-items:center; justify-content:space-between; gap:10px }
+header,.section-title,.filters,.key { flex-wrap:wrap }
+h1,h2,h3,p { margin:0 }
+h1 { font-family:"Songti SC","STSong",serif; font-size:26px; letter-spacing:.06em }
+h2 { font-size:18px }
+small,.muted,.key { font-size:13px; color:var(--muted) }
+#state { font-weight:600; color:var(--b) }
+#state::before { content:""; display:inline-block; width:8px; height:8px; background:currentColor; border-radius:50%; margin-right:7px }
+#state.wait,#error { color:#9e411e; overflow-wrap:anywhere }
+#meta { margin:12px 0 }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.card,details { border:1px solid var(--line); background:var(--paper); border-radius:12px; overflow:hidden; min-width:0 }
+.card { padding:18px 22px; border-top:4px solid var(--a) }
+.card:last-child { border-top-color:#b48235 }
+h3 { font-size:22px }
+h3 small { font-weight:500 }
+.card .row:first-child > span { white-space:nowrap }
+.track { height:5px; background:#ece8de; border-radius:5px; overflow:hidden; margin:10px 0 16px }
+.track i { display:block; background:var(--b); height:100%; transition:width .3s ease }
+.ratio { color:var(--a); font-size:34px; line-height:1.15; font-weight:700; letter-spacing:-.025em }
+.wdl { display:flex; gap:clamp(10px,2vw,32px); text-align:center; font-size:23px; font-weight:650 }
+.wdl small,.metric small { display:block; font-weight:400 }
+.metric { padding:14px 0 10px; border-bottom:1px solid var(--line); font-size:19px; font-weight:650 }
+.a { color:var(--a) }
+.b { color:var(--b) }
+.split { display:flex; justify-content:space-between; flex-wrap:wrap; gap:3px 8px; padding-top:8px; font-size:13px }
+.key { margin-top:9px; justify-content:flex-start; gap:6px 18px }
+.section-title { margin:26px 0 11px }
+#live { gap:8px }
+summary { cursor:pointer; list-style:none; display:grid; grid-template-columns:1fr auto 1fr 12px; gap:12px; align-items:center; padding:12px 16px }
+summary::-webkit-details-marker { display:none }
+summary::after { content:""; width:6px; height:6px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); justify-self:center }
+details[open] > summary::after { transform:rotate(225deg) }
+summary:hover,details[open] > summary { background:#f8f7f0 }
+summary small { display:block; white-space:nowrap }
+.right { text-align:right }
+.score { font-size:23px; letter-spacing:.01em; font-weight:650; white-space:nowrap }
+.score span { display:inline-block; min-width:1.6em; text-align:center }
+.score em { font-style:normal; font-size:18px; color:#9aa5a4 }
+select,input { color:inherit; font:inherit; accent-color:var(--a) }
+select,input[type=search] { padding:6px 9px; border-radius:7px; border:1px solid #cfd3ca; background:var(--paper); min-width:0 }
+.filters { justify-content:flex-start; gap:7px; font-size:14px }
+input[type=search] { width:8em }
+#log { margin-top:12px }
+#log details { border-radius:0; border-bottom:none }
+#log details:first-child { border-radius:10px 10px 0 0 }
+#log details:last-child { border-radius:0 0 10px 10px; border-bottom:1px solid var(--line) }
+#log summary { grid-template-columns:1.2fr 1fr 1fr 1fr 14px }
+#log .score { font-size:19px }
+.detail { padding:12px 16px 16px; max-width:680px; margin:auto }
+.detail svg { display:block; width:100%; max-height:235px; margin:6px auto }
+.detail input { display:block; width:100%; margin:0; cursor:ew-resize }
+.detail output { display:block; text-align:center; font-size:14px; margin-top:8px }
+.parts { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--line); margin-top:12px; padding-top:10px; gap:8px; text-align:center }
+.parts small { display:block }
+#empty { padding:16px 0 }
+[hidden] { display:none!important }
+@media (max-width:900px) { #live { grid-template-columns:minmax(0,1fr) } .card { padding:14px } }
+@media (max-width:690px) {
+  main { padding-top:16px }
+  .grid { grid-template-columns:minmax(0,1fr); gap:9px }
+  h1 { font-size:21px }
+  header { gap:4px }
+  .brand { gap:6px }
+  .brand svg { width:30px }
+  #state { font-size:13px }
+  .track { margin:6px 0 10px }
+  h3 { font-size:19px }
+  .wdl { gap:22px }
+  .ratio { font-size:30px }
+  summary,#log summary { gap:5px; padding:10px; font-size:14px }
+  summary small { white-space:normal; font-size:12px }
+  .metric { padding:9px 0; font-size:17px }
+  .score { font-size:19px }
+  .section-title { margin:18px 0 8px; gap:4px }
+  #log summary { grid-template-columns:1fr auto 1fr 12px }
+  #log .start { display:none }
+  #log .firstShort { display:block }
+  .detail { padding:8px }
+}
+@media (min-width:691px) { #log .firstShort { display:none } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="9" fill="#b53d27"/>
+      <path fill="#fffaf0" d="M20 5c3 4 6 6 11 7H9c5-1 8-3 11-7zm-6 9h12l7 5H7zm-2 7h16l7 5H5zm-2 7h20v6h-8v-5h-4v5h-8z"/>
+    </svg>
+    <h1>姬路城对决</h1><span class="muted">AI 换边对战</span>
+  </div>
+  <div id="state" role="status">正在读取赛况</div>
+</header>
+<div id="meta" class="row muted" style="flex-wrap:wrap"></div>
+<p id="error" role="alert"></p>
+<div class="grid" id="groups"></div>
+<div class="key"><span>胜率按胜场除以完赛局数计算，平局计入分母。每个种子交换先手各赛一局。</span></div>
+<section id="playing">
+  <div class="section-title"><h2 id="liveTitle">进行中的对局</h2><small>展开任一桌查看逐手得分</small></div>
+  <div class="grid" id="live"></div>
+</section>
+<section>
+  <div class="section-title"><h2>完赛记录 <small id="found"></small></h2><small><b class="a">实验版</b> ∶ <b class="b">原高级</b>　展开查看得分曲线与分项</small></div>
+  <div class="filters">
+    <select id="version" aria-label="版本"><option value="">全部版本</option></select>
+    <select id="first" aria-label="先手"><option value="">全部座次</option><option value="0">实验版先手</option><option value="1">实验版后手</option></select>
+    <select id="result" aria-label="实验版赛果"><option value="">全部赛果</option><option value="0">胜</option><option value="-1">平</option><option value="1">负</option></select>
+    <input type="search" id="seed" inputmode="numeric" aria-label="筛选种子" placeholder="筛选种子">
+  </div>
+  <div id="log"></div>
+  <p id="empty" class="muted">尚无完赛记录</p>
+</section>
+</main>
+<script>
+(() => {
+  const el = id => document.getElementById(id)
+  const descriptions = new Map([['v1.3','两动衔接'],['v1.4','迭代加深与动态预算']])
+  let versions = []
+  const parts = ['家族分','旗帜','武士刀','头盔','折纸鹤','货币','资源','金扇']
+  const finished = new Map(), live = new Map()
+  const key = g => g.version + '-' + g.index
+  const fixed = x => Number.isFinite(x) ? x.toFixed(2) : '—'
+  const safe = s => String(s ?? '').replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';')
+  function setVersions(input) {
+    const next=Array.isArray(input) && input.length ? input : ['v1.1','v1.2']
+    if(versions.length===next.length && versions.every((v,i)=>v===next[i])) return
+    versions=next.slice()
+    const select=el('version'), selected=select.value
+    select.innerHTML='<option value="">全部版本</option>'+versions.map(v=>
+      '<option value="'+safe(v)+'">'+safe(v)+(descriptions.has(v)?' · '+descriptions.get(v):'')+'</option>').join('')
+    select.value=versions.includes(selected)?selected:''
+  }
+  const score = scores => '<span class="a">'+scores[0]+'</span><em>∶</em><span class="b">'+scores[1]+'</span>'
+  const counts = games => [0,-1,1].map(w => games.filter(g => g.winner === w).length)
+  const first = g => g.first ? '原高级先手' : '实验版先手'
+  const duration = ms => {
+    const s = Math.max(0, Math.floor(ms/1000))
+    return (s>=3600 ? Math.floor(s/3600)+' 时 ' : '') + Math.floor(s%3600/60)+' 分 '+s%60+' 秒'
+  }
+  // Keep live and replay rows mounted across polling, including an active scrubber.
+  let stopped = false, last = 0, since = null
+  function overview(data,v) {
+    const games = data.finished.filter(g => g.version === v)
+    const n = games.length, [w,d,l] = counts(games)
+    const [a,b] = [0,1].map(i => games.reduce((sum,g) => sum + g.points[i],0)/n)
+    const pairs = new Map()
+    for(const g of games) pairs.set(g.seed,(pairs.get(g.seed)||0) | (1 << g.first))
+    const complete = [...pairs.values()].filter(mask => mask===3).length
+    const split = [0,1].map(i => {
+      const group = games.filter(g => g.first===i)
+      const [win,draw,loss] = counts(group)
+      return '<span>'+(i?'后手':'先手')+'　'+win+' 胜 '+draw+' 平 '+loss+' 负</span>'
+    }).join('')
+    return '<article class="card"><div class="row"><h3>'+safe(v)+' <small>'+(descriptions.get(v)||'对原高级')+'</small></h3><span>完赛 <b>'+n+'</b> / '+data.count*2+'</span></div>'+
+      '<div class="track"><i style="width:'+100*n/(2*data.count)+'%"></i></div>'+
+      '<div class="row"><div><div class="ratio">'+(n?(100*w/n).toFixed(1)+'%':'—')+'</div><small>实验版胜率</small></div>'+
+      '<div class="wdl"><span class="a">'+w+'<small>胜</small></span><span>'+d+'<small>平</small></span><span class="b">'+l+'<small>负</small></span></div></div>'+
+      '<div class="metric"><span class="a">'+fixed(a)+'<small>'+safe(v)+' 均分</small></span><span class="b">'+fixed(b)+'<small>原高级均分</small></span>'+
+      '<span>'+(a>b?'+':'')+fixed(a-b)+'<small>平均分差</small></span><span>'+complete+' / '+data.count+'<small>换边完成</small></span></div>'+
+      '<div class="split">'+split+'</div></article>'
+  }
+  function chart(row) {
+    const g = row.game, history = g.history, lastTurn = history.length-1
+    const box = row.querySelector('.detail')
+    if(!box.childElementCount) {
+      box.innerHTML='<div class="row"><b class="a">'+safe(g.version)+'</b><small>逐手得分 · 拖动查看</small><b class="b">原高级</b></div>'+
+        '<div class="plot"></div><input type="range" min="0" step="1" aria-label="逐手回看"><output></output><div class="breakdown"></div>'
+      box.querySelector('input').oninput = () => {
+        row.cursor = +box.querySelector('input').value
+        if(row.cursor === row.game.history.length-1) row.cursor = null
+        marker(row)
+      }
+    }
+    const slider = box.querySelector('input')
+    slider.max = lastTurn
+    slider.disabled = lastTurn === 0
+    const ceil = Math.max(20,Math.ceil(Math.max(...history.flat())/20)*20)
+    const y = n => 164-144*n/ceil
+    const x = i => 34+i*19
+    const line = (p,color) => '<polyline points="'+history.map((a,i) => x(i)+','+y(a[p])).join(' ')+'" fill="none" stroke="'+color+'" stroke-linejoin="round" stroke-width="3"/>'
+    const grids = [0,1,2,3,4].map(i => '<path d="M34 '+y(ceil*i/4)+'h456" stroke="#e0e2dd"/><text x="25" text-anchor="end" y="'+(y(ceil*i/4)+5)+'">'+ceil*i/4+'</text>').join('')
+    box.querySelector('.plot').innerHTML='<svg viewBox="0 0 520 196" role="img" aria-label="双方得分曲线，第 12 手后进入归程" fill="#596e73" font-size="15">'+
+      grids+'<path d="M262 15V164" stroke="#8e988f" stroke-dasharray="4 4"/>'+
+      '<text x="34" y="186">起始</text><text x="262" y="186" text-anchor="middle">12 手 · 转入归程</text><text x="490" y="186" text-anchor="end">24 手</text>'+
+      line(1,'#176766')+line(0,'#b53d27')+'<g class="marker"></g></svg>'
+    row.y = y
+    marker(row)
+    box.querySelector('.breakdown').innerHTML=g.parts?'<div class="parts">'+parts.map((label,i) =>
+      '<span><small>'+label+'</small><b class="a">'+g.parts[0][i]+'</b> ∶ <b class="b">'+g.parts[1][i]+'</b></span>').join('')+'</div>':''
+  }
+  function marker(row) {
+    const g=row.game, i=Math.min(row.cursor??Infinity,g.history.length-1)
+    const p=g.history[i]
+    row.querySelector('input').value=i
+    row.querySelector('.marker').innerHTML='<g transform="translate('+(34+i*19)+',0)"><path d="M0 15V164" stroke="#64767b"/>'+
+      '<circle cy="'+row.y(p[1])+'" r="6" fill="#176766"/><circle cy="'+row.y(p[0])+'" r="4" fill="#b53d27"/></g>'
+    row.querySelector('output').innerHTML=(i?'第 '+i+' 手后':'起始')+'　<b class="a">'+p[0]+'</b> ∶ <b class="b">'+p[1]+'</b>　'+
+      (p[0]===p[1]?'同分':(p[0]>p[1]?safe(g.version):'原高级')+' 领先 '+Math.abs(p[0]-p[1])+' 分')
+  }
+  function addRow(container) {
+    const row=document.createElement('details')
+    row.innerHTML='<summary></summary><div class="detail"></div>'
+    row.ontoggle=()=>{ if(row.open) chart(row) }
+    container.append(row)
+    return row
+  }
+  function updateRow(row,g,now,final) {
+    const old=row.game
+    if(old && key(old)!==key(g)) {
+      row.cursor=null
+      row.querySelector('.detail').replaceChildren()
+    }
+    row.game=g
+    const label=safe(g.version)
+    const side=first(g)
+    const result=g.winner===-1?'平局':g.winner===0?label+' 胜':'原高级胜'
+    const stage=g.turn==null?'开局':g.turn>=24?'结算中':(g.turn<12?'去程':'归程')+' '+(g.turn+1)+'/24'
+    const thinking=g.who==null?'准备中':(g.who?'原高级':label)+' 思考中'
+    const seconds=g.planning && g.who!=null?' '+Math.max(0,Math.floor((now-g.planning)/1000))+' 秒':''
+    row.querySelector('summary').innerHTML=(final?
+      '<span><b>'+label+' · '+g.seed+'</b><small class="firstShort">'+side+'</small></span><span class="start">'+side+'</span>':
+      '<span><b>桌 '+(g.table+1)+' · '+label+'</b><small>'+g.seed+' · '+side+'</small></span>')+
+      '<span class="score">'+score(g.points)+'</span><span class="right">'+(final?
+        '<b class="'+(g.winner===0?'a':g.winner===1?'b':'')+'">'+result+'</b><small>'+safe(g.by)+'</small>':
+        '<b>'+stage+'</b><small>'+thinking+seconds+'</small>')+'</span>'
+    if(row.open && (!old || key(old)!==key(g) || old.history.length!==g.history.length || old.points.join()!==g.points.join())) chart(row)
+  }
+  function filter() {
+    let shown=0
+    const seed=el('seed').value.trim()
+    for(const row of finished.values()) {
+      const g=row.game
+      row.hidden=['version','result','first'].some(k=>el(k).value!=='' && el(k).value!==String(k==='result'?g.winner:g[k])) || !String(g.seed).includes(seed)
+      if(!row.hidden) shown++
+    }
+    el('found').textContent=shown+' / '+finished.size+' 局'
+    el('empty').textContent=finished.size?'没有符合条件的对局':'尚无完赛记录'
+    el('empty').hidden=shown>0
+  }
+  document.querySelector('.filters').addEventListener('input',filter)
+  window.updateBoard = data => {
+    if(since!==data.since) {
+      since=data.since
+      last=0
+      live.clear(); finished.clear()
+      el('live').replaceChildren(); el('log').replaceChildren()
+    }
+    if(data.updated<last) return
+    last=data.updated
+    stopped=!!(data.done || data.error)
+    const time=new Date(last).toLocaleTimeString('zh-CN',{hour12:false})
+    const stale=!stopped && Date.now()-last>8000
+    el('state').textContent=(data.error?'已中断':data.done?'已完赛':stale?'等待数据更新':'对战中')+' · '+time
+    el('state').className=data.error || stale?'wait':''
+    el('error').textContent=data.error||''
+    setVersions(data.versions)
+    el('meta').innerHTML='<span>种子 '+data.start+'–'+(data.start+data.count-1)+'　·　原高级每次规划 '+data.timeMs/1000+' 秒　·　'+data.tables+' 桌</span>'+
+      '<span>共完赛 '+data.finished.length+' / '+data.count*2*versions.length+' 局　·　用时 '+duration(last-since)+'</span>'
+    el('groups').innerHTML=versions.map(v=>overview(data,v)).join('')
+    const games=data.live.filter(Boolean).sort((a,b)=>a.table-b.table)
+    el('playing').hidden=data.done && !games.length
+    el('liveTitle').textContent=(data.error?'中断时的对局':'进行中的对局')+' · '+games.length+' 桌'
+    for(const g of games) {
+      if(!live.has(g.table)) live.set(g.table,addRow(el('live')))
+      const row=live.get(g.table)
+      row.hidden=false
+      updateRow(row,g,last,false)
+    }
+    for(const [idx,row] of live) if(!games.some(g=>g.table===idx)) row.hidden=true
+    for(const g of data.finished) {
+      if(finished.has(key(g))) continue
+      const row=addRow(el('log'))
+      finished.set(key(g),row)
+      updateRow(row,g,last,true)
+    }
+    filter()
+  }
+  /*SNAPSHOT*/
+  function refresh() {
+    if(stopped) return
+    const script=document.createElement('script')
+    script.onload=script.onerror=event=>{
+      script.remove()
+      if(stopped) return
+      if(event.type==='error') {
+        el('state').textContent='等待赛况文件 · 自动重试'
+        el('state').className='wait'
+      }
+      setTimeout(refresh,1000)
+    }
+    script.src='./match.js?t='+Date.now()
+    document.head.append(script)
+  }
+  refresh()
+})()
+</script>
+</body>
+</html>

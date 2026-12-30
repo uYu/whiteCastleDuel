@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, test } from 'node:test'
 import { NativeClient } from '../scripts/native-client.js'
+import { gameDifficulties, plan as jsPlan } from '../web/bot.js'
 
 const engine = new NativeClient(process.env.HIMEJI_NATIVE)
 after(() => engine.close())
@@ -12,7 +13,7 @@ const plan = (state, options = {}) => engine.request({
 })
 
 test('固定轮数下，复核缓存保留候选、逐轮分差、路径与树统计', async () => {
-  let hits = 0
+  let hits = 0, jsHits = 0
   for (const {state} of positions) {
     const {ms, stats, ...base} = await plan(state)
     const {ms:elapsed, stats:cached, ...reply} = await plan(state,{reviewCache:true})
@@ -22,8 +23,18 @@ test('固定轮数下，复核缓存保留候选、逐轮分差、路径与树�
     hits += ttHits
     assert.deepEqual({...other, ttProbes:0, ttHits:0}, stats)
     assert.deepEqual(reply, base)
+    // These public positions precede the new penultimate-turn review.
+    const batches = []
+    let candidates
+    const jsStats = { onRound: b => batches.push(b), onCandidates: c => { candidates = c } }
+    const path = jsPlan(state, 3, { ...gameDifficulties[3].search, timeMs: undefined, reviewRounds: 4, stats: jsStats })
+    assert.deepEqual(candidates, base.candidates)
+    assert.deepEqual(batches, base.batches)
+    assert.deepEqual(path, base.path)
+    jsHits += jsStats.cacheHits
   }
   assert.ok(hits > 0)
+  assert.ok(jsHits > 0)
 })
 
 test('加宽版保持候选与分差列对齐，第 12 条有机会进入复核', async () => {

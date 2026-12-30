@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs'
 import { gameDifficulties, plan } from '../web/bot.js'
 import { create } from '../web/engine.js'
 
-test('棋桌只有三档难度，高级使用固定策略和一秒分差复核', () => {
+test('棋桌只有三档难度，高级使用固定策略和三秒分差复核', () => {
   assert.deepEqual(Object.values(gameDifficulties).map(d => d.label), ['初级', '中级', '高级'])
   assert.equal(gameDifficulties[1].search, undefined)
   assert.equal(gameDifficulties[2].search, undefined)
   assert.deepEqual(gameDifficulties[3].search, {
-    version: 6, timeMs: 1000, reviewRounds: 'timed', policy: true,
+    version: 6, timeMs: 3000, reviewRounds: 'timed', policy: true, finalReply: true,
   })
 })
 

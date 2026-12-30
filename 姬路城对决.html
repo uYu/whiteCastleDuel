@@ -7010,8 +7010,10 @@ function settle(s) {
   if (!s.queue.length && s.phase === 'action' && !s.left.length) s.phase = 'finish'
 }
 function purchase(s, i) {
-  const id = s.decks[i].shift()
-  actor(s).cards.push(id)
+  const id = s.decks[i][0]
+  s.decks = s.decks.slice()
+  s.decks[i] = s.decks[i].slice(1)
+  actor(s).cards = actor(s).cards.concat(id)
   s.queue.unshift({ kind: 'scroll', id })
 }
 function applyMove(s, m, paid) {
@@ -7034,7 +7036,7 @@ function applyMove(s, m, paid) {
   }
   switch (op) {
     case 'start':
-      p.lamps.push(a)
+      p.lamps = p.lamps.concat(a)
       s.starts = s.starts.filter((id) => id !== a)
       plus(p, db[a].initial)
       if (s.p === s.first) {
@@ -7043,12 +7045,16 @@ function applyMove(s, m, paid) {
       } else s.p = s.first
       break
     case 'swap':
+      s.actions = s.actions.slice()
       ;[s.actions[a], s.actions[b]] = [s.actions[b], s.actions[a]]
       s.swapped = true
       break
     case 'put':
     case 'collect': {
       const c = top(s, +a)
+      p.tokens = { ...p.tokens }
+      s.spots = s.spots.slice()
+      s.spots[a] = s.spots[a].slice()
       if (op === 'put') {
         p.tokens[b]--
         s.spots[a].push(b)
@@ -7076,16 +7082,16 @@ function applyMove(s, m, paid) {
       enqueue(s, db[t.id].scroll)
       break
     case 'plant':
-      p.garden.push(+a)
+      p.garden = p.garden.concat(+a)
       enqueue(s, gardenEffect(s, +a))
       break
     case 'train':
-      p.training.push(+a)
+      p.training = p.training.concat(+a)
       enqueue(s, db[s.yards[a]].chooseOne[b])
       break
     case 'climb':
       p.path = +a
-      s.ps[1 - s.p].path = 1 - p.path
+      s.ps[1 - s.p] = { ...s.ps[1 - s.p], path: 1 - p.path }
       p.step = +b
       enqueue(s, climbEffect(s, p.path, p.step))
       break
@@ -7093,20 +7099,24 @@ function applyMove(s, m, paid) {
       purchase(s, +a)
       break
     case 'goods':
-      p.goods.push(s.goods[a].shift())
+      p.goods = p.goods.concat(s.goods[a][0])
+      s.goods = s.goods.slice()
+      s.goods[a] = s.goods[a].slice(1)
       break
     case 'light':
       enqueue(s, income(p, a))
       break
     case 'take': {
       const id = s.lamps[a]
-      p.lamps.push(id)
-      s.lamps[a] = s.supply.shift() || null
+      p.lamps = p.lamps.concat(id)
+      s.lamps = s.lamps.slice()
+      s.lamps[a] = s.supply[0] || null
+      s.supply = s.supply.slice(1)
       if (t.kind === 'combo') enqueue(s, income(p, db[id].color))
       break
     }
     case 'up':
-      p.up.push(a)
+      p.up = p.up.concat(a)
       if (t.n > 1) enqueue(s, 'up')
       break
     case 'skip':
@@ -7127,25 +7137,12 @@ function applyMove(s, m, paid) {
   }
   settle(s)
 }
-// Search shares immutable board data and queue entries. Copy every collection
-// applyMove can mutate, including the other player's route on the first climb.
+// Only the active player's scalars and the queue change on most branches.
+// applyMove copies nested collections and the opposing player on first write.
 function branch(s, m) {
-  const ps = s.ps.map((p) => ({ ...p }))
-  const p = ps[s.p]
-  p.tokens = { ...p.tokens }
-  for (const key of ['lamps', 'cards', 'up', 'goods', 'garden', 'training']) p[key] = p[key].slice()
-  const next = {
-    ...s,
-    ps,
-    log: [],
-    actions: s.actions.slice(),
-    spots: s.spots.map((pile) => pile.slice()),
-    decks: s.decks.map((pile) => pile.slice()),
-    goods: s.goods.map((pile) => pile.slice()),
-    lamps: s.lamps.slice(),
-    supply: s.supply.slice(),
-    queue: s.queue.slice(),
-  }
+  const ps = s.ps.slice()
+  ps[s.p] = { ...actor(s) }
+  const next = { ...s, ps, log: [], queue: s.queue.slice() }
   applyMove(next, m)
   return next
 }
@@ -7499,12 +7496,11 @@ function policyLogit(z, m, child) {
 
 
 
-// The fixed opponent in docs/policy-training.md. Keep the benchmark API's
-// defaults separate from the three levels offered at the game table.
+// Keep the benchmark API's defaults separate from the game table.
 const gameDifficulties = {
   1: { label: '初级' },
   2: { label: '中级' },
-  3: { label: '高级', search: { version: 6, timeMs: 1000, reviewRounds: 'timed', policy: true } },
+  3: { label: '高级', search: { version: 6, timeMs: 3000, reviewRounds: 'timed', policy: true, finalReply: true } },
 }
 
 // Widen the shortlist with four turns left. Once a normal search can
@@ -7542,18 +7538,14 @@ const lampRates = Object.fromEntries(
   ]),
 )
 
-// Evaluate the player who is taking this turn, before passing control.
-function value(s, who = s.p) {
-  const p = s.ps[who],
-    v = score(p),
-    future = Math.floor((23 - s.turn) / 2)
-  // Fractions preserve the engine's tie-break order without outweighing a point.
-  const exact = v.total + (8 - remaining(p)) * 0.01 + p.step * 0.001
-  if (!future) return exact
-
+// Separate the card and crest evaluation from stock changes. Payment and
+// reward alternatives often share all these assets within the same beam.
+function assets(p, other) {
+  const v = score(p)
+  const points = v.total - p.points - v.parts[5] - v.parts[6]
+  if (!other) return { points }
   // Shared multipliers compete for space. Use the same bounded estimate for
   // both, and prefer the investment where we have a relative head start.
-  const other = score(s.ps[1 - who])
   const balance = v.white - v.basic
   const lead = Math.max(-3, Math.min(3, balance - (other.white - other.basic)))
   const growth = (mine, theirs) => Math.max(0, 2.75 - 0.35 * mine - 0.85 * theirs)
@@ -7568,11 +7560,6 @@ function value(s, who = s.p) {
   let potential = 3.5 * v.basic + 3.9 * v.white + 2.5 * p.step + 1.8 * v.elite
   potential += 4 * Math.min(2, v.basic) + 1.28 * balance * lead
   potential += v.katana * swords + v.kabuto * helmets + v.blue * blue + v.flag * flags
-  const cash = p.coin + p.seal
-  potential -= (v.parts[5] + v.parts[6]) * 0.8
-  potential += Math.min(3, cash) * 1.2 + Math.max(0, cash - 3) * 0.4 + Math.min(2, p.seal) * 0.2
-  for (const key of resources)
-    potential += p[key] * 0.5 + Math.min(3, p[key]) * 0.45 + (p[key] >= 2 ? 0.5 : 0)
 
   // One upgrade action can flip two cards. Discount a backlog that would
   // need several more actions, especially on the way back.
@@ -7586,6 +7573,52 @@ function value(s, who = s.p) {
     )
   })
   upgrades.sort((a, b) => b - a)
+  return { points, potential, upgrades }
+}
+
+function lampBonuses(s, p, future, k) {
+  return p.lamps.map(id => {
+    const c = db[id].color
+    const accessible = s.spots.reduce(
+      (n, q, i) => n + (top(s, i) === c && (s.turn < 12 ? q.length < 3 : q.length > 0) ? 1 : 0),
+      0,
+    )
+    const matching = p.lamps.filter((q) => db[q].color === c).length - 1
+    return future * (lampRates[id] + 0.125 * Math.min(2, matching)) + k * (0.23 * accessible + 0.18)
+  })
+}
+
+// Before End, the other player's route can change but their score cannot.
+// Branches replace modified arrays, so shared identities imply equal contents.
+function turnEvaluator(s, who = s.p) {
+  const start = s.ps[who]
+  const future = Math.floor((23 - s.turn) / 2)
+  const other = future ? score(s.ps[1 - who]) : null
+  const base = assets(start, other)
+  const lamps = new WeakMap()
+  return z => {
+    const p = z.ps[who]
+    const unchanged = p.step === start.step && p.up === start.up && p.cards === start.cards &&
+      p.goods === start.goods && p.garden === start.garden && p.training === start.training
+    return evaluatePosition(z, p, future, unchanged ? base : assets(p, other), p.lamps === start.lamps ? lamps : null)
+  }
+}
+
+function value(s, who = s.p) {
+  return turnEvaluator(s, who)(s)
+}
+
+function evaluatePosition(s, p, future, { points, potential, upgrades }, lamps) {
+  const cash = p.coin + p.seal
+  const stock = Math.floor(cash / 5) + resourcePoints(p.food) + resourcePoints(p.iron) + resourcePoints(p.pearl)
+  // Fractions preserve the engine's tie-break order without outweighing a point.
+  const exact = points + p.points + stock + (8 - remaining(p)) * 0.01 + p.step * 0.001
+  if (!future) return exact
+
+  potential -= stock * 0.8
+  potential += Math.min(3, cash) * 1.2 + Math.max(0, cash - 3) * 0.4 + Math.min(2, p.seal) * 0.2
+  for (const key of resources)
+    potential += p[key] * 0.5 + Math.min(3, p[key]) * 0.45 + (p[key] >= 2 ? 0.5 : 0)
   for (let i = 0; i < upgrades.length; i++)
     potential += (0.25 + upgrades[i] * 0.8) * (i < 2 ? 1 : i < 4 ? 0.65 : 0.15)
 
@@ -7594,23 +7627,21 @@ function value(s, who = s.p) {
   const k = Math.min(1, future / 3)
   potential += Math.min(2, p.iron) * 0.36 + Math.min(2, p.food) * 0.1 + Math.min(2, p.seal) * 0.33
   let x = exact + k * potential + swap * (1 - 0.55 * Math.min(1, future / 10))
-  for (const id of p.lamps) {
-    const c = db[id].color
-    const accessible = s.spots.reduce(
-      (n, q, i) => n + (top(s, i) === c && (s.turn < 12 ? q.length < 3 : q.length > 0) ? 1 : 0),
-      0,
-    )
-    const matching = p.lamps.filter((q) => db[q].color === c).length - 1
-    x += future * (lampRates[id] + 0.125 * Math.min(2, matching)) + k * (0.23 * accessible + 0.18)
+  let bonuses = lamps?.get(s.spots)
+  if (!bonuses) {
+    bonuses = lampBonuses(s, p, future, k)
+    lamps?.set(s.spots, bonuses)
   }
+  // Keep native floating-point addition order for close ties.
+  for (const bonus of bonuses) x += bonus
   return x
 }
 
 // Compare unfinished lines by the work still pending. Avoid preferring
 // particular tiles or card families before resolving their rewards.
-function estimate(s) {
+function estimate(s, base) {
   const kind = phase(s)
-  let x = value(s) + s.left.length * 3 + s.queue.length * 1.8
+  let x = base + s.left.length * 3 + s.queue.length * 1.8
   if (kind === 'move') x += 7
   if (kind === 'pay' || kind === 'scroll') x += 1.4
   if (kind === 'up') x += 1.8 * (Math.min(menu(s).n, unflipped(actor(s)).length) - 1)
@@ -7634,7 +7665,7 @@ function usefulExchange(p, key, blocked) {
 
 // On the last personal turn, spend leftover seals only when crossing a
 // resource scoring threshold is worth more than retaining the currency.
-function cashOut(s, path) {
+function cashOut(s, path, evaluate) {
   if (s.turn < 22 || actor(s).seal < 2) return { s, path }
   const p = actor(s)
   const costs = resources.map((key) => ({ key, n: (p[key] < 3 ? 3 : 7) - p[key] }))
@@ -7647,7 +7678,7 @@ function cashOut(s, path) {
       s = branch(s, move)
       path = path.concat(move.id)
     }
-    if (value(s) > value(best.s)) best = { s, path }
+    if (evaluate(s) > evaluate(best.s)) best = { s, path }
   }
   return best
 }
@@ -7665,13 +7696,39 @@ function policyOrder(generated, ranked) {
   return [...mixed]
 }
 
+// A non-adjacent swap can deny an action at a different lamp. Ignore
+// actions that can no longer be reached anywhere on the return journey.
+function affectsOtherLamp(s, spot, swap) {
+  return sides.some((refs, j) => j !== spot &&
+    (s.turn < 12 || s.spots[j].length > 0) &&
+    (refs.includes('a' + swap.a) || refs.includes('a' + swap.b)))
+}
+
+// Only merge *finished*, unrevealed outcomes. An upgrade's position in
+// the history is irrelevant to scoring, but every resource still matters.
+function upgradeOutcomeKey(before, z) {
+  if (phase(z) !== 'finish' || before.supply.length !== z.supply.length) return null
+  const drew = (piles, next) => piles.some((pile, i) => next[i].length && next[i].length < pile.length)
+  if (drew(before.decks, z.decks) || drew(before.goods, z.goods)) return null
+  return JSON.stringify({ ...z, log: [], ps: z.ps.map(p => ({ ...p, up: [...p.up].sort() })) })
+}
+
 // Shortlist complete turns, not individual clicks. Score finished paths
 // immediately so a longer, still unresolved reward cannot crowd them out.
-function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false, policy = false, stats } = {}) {
+function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false, policy = false, stats, defensive = false } = {}) {
   const ranked = []
+  const single = limit === 1 && !policy
+  const evaluate = turnEvaluator(s)
   function finish(z, path, logPrior = 0) {
-    const end = easy ? { s: z, path } : cashOut(z, path)
-    ranked.push({ ...end, logPrior, x: value(end.s) + (easy ? Math.random() * 3 : 0) })
+    const end = easy ? { s: z, path } : cashOut(z, path, evaluate)
+    const x = evaluate(end.s) + (easy ? Math.random() * 3 : 0)
+    // Rollouts need only the first line. Preserve the stable sort's tie
+    // break, including any exchanges added by cashOut.
+    if (single) {
+      const best = ranked[0]
+      if (!best || x > best.x || (x === best.x && end.path.length < best.path.length))
+        ranked[0] = { ...end, logPrior, x }
+    } else ranked.push({ ...end, logPrior, x })
   }
   let beam = [{ s, path: [], logPrior: 0 }]
   if (phase(s) === 'finish') finish(s, [])
@@ -7685,11 +7742,12 @@ function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false,
       if (kind === 'finish') continue
       const exchanges = !easy && actor(z).seal >= 2 && ['garden', 'train', 'court', 'trade', 'scroll'].includes(kind)
       const blocked = exchanges ? [] : undefined
-      // Limit swaps to tiles adjacent to the intended placement or collection.
+      // In the v1.1 root search, also allow swaps that affect another lamp.
       const swap = pos.swap
       const ms = choices(z, { swaps, exchanges, blocked }).filter((m) => {
         if (m.id === 'back') return false
-        if (swap && !sides[m.i].some((ref) => ref === 'a' + swap.a || ref === 'a' + swap.b)) return false
+        if (swap && !sides[m.i].some((ref) => ref === 'a' + swap.a || ref === 'a' + swap.b) &&
+            !(defensive && affectsOtherLamp(z, m.i, swap))) return false
         return !m.id.startsWith('exchange:') || usefulExchange(actor(z), m.resource, blocked)
       })
       const infer = policy && ms.length > 1
@@ -7712,7 +7770,7 @@ function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false,
         const key = JSON.stringify([actor(n), n.spots, n.actions, n.left, n.queue])
         if (seen.has(key)) continue
         seen.add(key)
-        next.push({ s: n, path, logPrior, swap: phase(n) === 'move' ? m : null, x: estimate(n) + (easy ? Math.random() * 1.65 : 0) })
+        next.push({ s: n, path, logPrior, swap: phase(n) === 'move' ? m : null, x: estimate(n, evaluate(n)) + (easy ? Math.random() * 1.65 : 0) })
       }
       // Normalize across all legal siblings, including transpositions.
       if (infer) {
@@ -7727,6 +7785,10 @@ function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false,
     beam = generationOrder ? policyOrder(generationOrder, next) : next
   }
 
+  if (single) {
+    if (ranked.length) ranked[0].path = ranked[0].path.concat('end')
+    return ranked
+  }
   const generationOrder = policy && ranked.length > limit ? ranked.slice() : null
   ranked.sort((a, b) => b.x - a.x || a.path.length - b.path.length)
   // Keep the highest-ranked lines, then introduce distinct destinations
@@ -7743,6 +7805,7 @@ function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false,
   }
   const selected = [],
     seen = new Set()
+  const outcomes = defensive ? new Set() : null
   for (const item of generationOrder ? policyOrder(generationOrder, ranked) : ranked) {
     const z = item.s,
       p = actor(z)
@@ -7750,6 +7813,14 @@ function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false,
     const key = JSON.stringify([z.spots, z.actions, p.cards, p.up, p.training, p.garden, p.path, p.step, p.goods, p.lamps])
     if (seen.has(key)) continue
     seen.add(key)
+    if (outcomes) {
+      const outcome = upgradeOutcomeKey(s, z)
+      if (outcome !== null && outcomes.has(outcome)) {
+        if (stats) stats.equivalentSkipped = (stats.equivalentSkipped || 0) + 1
+        continue
+      }
+      if (outcome !== null) outcomes.add(outcome)
+    }
     selected.push({ ...item, path: item.path.concat('end') })
     if (selected.length === limit) break
   }
@@ -7758,7 +7829,7 @@ function turnPlans(s, width, limit, { easy = false, swaps = true, widen = false,
 
 // Sample only newly exposed slots. All inputs have already passed through
 // publicState, and cards on either player's board cannot be drawn again.
-function sampleReveals(s, random) {
+function fillReveals(s, chooseIndex) {
   const hidden = [...s.decks, ...s.goods].some((pile) => pile[0] === null) || s.lamps.includes(null)
   if (!hidden) return false
   const owned = s.ps.flatMap((p) => [...p.cards, ...p.lamps, ...p.goods])
@@ -7767,19 +7838,99 @@ function sampleReveals(s, random) {
   const pool = Object.values(db).filter((c) => !seen.has(c.id) && (promo || c.edition !== 'promo1'))
   function draw(kind) {
     const cards = pool.filter((c) => (kind === 'deck' ? c.price : c.kind === kind) && !seen.has(c.id))
-    const id = cards[Math.floor(random() * cards.length)]?.id
+    const id = cards[chooseIndex(cards.length)]?.id
     if (id) seen.add(id)
     return id || null
   }
-  for (const pile of s.decks) if (pile[0] === null) pile[0] = draw('deck')
-  for (let i = 0; i < 2; i++)
-    if (s.goods[i][0] === null) s.goods[i][0] = draw(i ? 'luxury' : 'common')
+  // The passed turn shares its piles with the parent and cached siblings.
+  const reveal = (pile, kind) => pile[0] === null ? [draw(kind), ...pile.slice(1)] : pile
+  s.decks = s.decks.map(pile => reveal(pile, 'deck'))
+  s.goods = s.goods.map((pile, i) => reveal(pile, i ? 'luxury' : 'common'))
   s.lamps = s.lamps.map((id) => id || draw('lantern'))
   return true
 }
 
+function sampleReveals(s, random) {
+  return fillReveals(s, n => Math.floor(random() * n))
+}
+
 function passTurn(z) {
   return branch(z, choices(z, { exchanges: false })[0])
+}
+
+// With one reply left, only the newly exposed faces can vary. The number
+// of choices at each draw depends on its pile type and earlier draw counts,
+// never on which particular cards were drawn. Number the equiprobable deals
+// in mixed radix, then sample their indices without replacement.
+function finalDeals(z) {
+  const base = passTurn(z)
+  let left = 1
+  fillReveals({ ...base }, n => {
+    left *= Math.max(1, n)
+    return 0
+  })
+  const swaps = new Map()
+  function draw(u) {
+    // A sparse Fisher-Yates shuffle avoids materializing the joint deck.
+    const i = Math.floor(u * left)
+    let index = swaps.get(i) ?? i
+    left--
+    swaps.set(i, swaps.get(left) ?? left)
+    const next = { ...base }
+    fillReveals(next, n => {
+      if (!n) return 0
+      const digit = index % n
+      index = Math.floor(index / n)
+      return digit
+    })
+    return next
+  }
+  return { size: left, draw }
+}
+
+// Match the live last player's search width. Prefer a higher chance of
+// winning (ties count half), then the mean margin, then the tree order.
+function reviewFinalReply(options, seed, deadline, stats, rounds) {
+  const random = randomStream(seed)
+  const deals = options.map(m => finalDeals(m.plan.s))
+  const limit = Math.max(...deals.map(d => d.size))
+  const wins = options.map(() => 0), margins = options.map(() => 0)
+  let completed = 0, turns = 0
+  while (completed < Math.min(rounds, limit)) {
+    const u = random(), batch = []
+    for (const [i, deal] of deals.entries()) {
+      // Once enumerated, this candidate's exact mean needs no more searches.
+      if (completed >= deal.size) {
+        batch.push(margins[i] / deal.size / 1000)
+        continue
+      }
+      if (deadline !== undefined && performance.now() >= deadline) break
+      const next = deal.draw(u)
+      const reply = turnPlans(next, expertWidth(next.turn), 1)[0]
+      if (!reply) break
+      turns++
+      batch.push(options[i].plan.x - reply.x)
+    }
+    if (batch.length < options.length) break
+    for (let i = 0; i < batch.length; i++) {
+      if (completed >= deals[i].size) continue
+      // Both values already include the two tie-breaks in thousandths.
+      wins[i] += batch[i] > 0 ? 1 : batch[i] === 0 ? 0.5 : 0
+      margins[i] += Math.round(batch[i] * 1000)
+    }
+    completed++
+    stats?.onRound?.(batch)
+  }
+  const counts = deals.map(d => Math.min(completed, d.size))
+  let best = 0
+  for (let i = 1; i < options.length; i++) {
+    const lead = wins[i] * counts[best] - wins[best] * counts[i]
+    if (lead > 0 || (!lead && margins[i] * counts[best] > margins[best] * counts[i])) best = i
+  }
+  if (stats) Object.assign(stats, {
+    completed, turns, changed: best !== 0, fixed: completed === limit, replyCounts: counts,
+  })
+  return options[best].plan.path
 }
 
 // At setup the second player picks first. Compare the worst reply to each
@@ -7860,14 +8011,16 @@ function reviewCandidates(s, options, seed, deadline, stats, rounds, wideReplies
   const smooth = winRate === 'sigmoid'
   const prior = (23 - s.turn) / (smooth ? 36 : winRate ? 23 : 1)
   const random = randomStream(seed)
-  // A repeated deterministic prefix is identical across samples. Never
-  // reuse a position after drawing a card, or across planning calls.
-  const cache = wideReplies || reviewVariant === 'refine' ? new WeakMap() : null
+  // Wide replies may bypass sampling only on a deterministic prefix.
+  const wideCache = wideReplies || reviewVariant === 'refine' ? new WeakMap() : null
+  // Reuse a fast reply only after sampling, on an identical public board.
+  // Keep this bounded and local to a single planning call.
+  const replies = new Map()
   const adaptive = wideReplies === 'adaptive'
   const paired = reviewVariant === 'paired'
   const squares = adaptive || paired ? scores.map((_, i) => Array(i).fill(0)) : null
   let refine = false, fixed = false
-  let completed = 0, turns = 0, wide = 0, hits = 0, wideRounds = 0
+  let completed = 0, turns = 0, wide = 0, hits = 0, wideRounds = 0, cacheHits = 0
   while (completed < rounds) {
     const depth = refine ? 23 : adaptive ? (closeReview(scores, squares, completed, prior) ? 2 : 0) : wideReplies
     const draws = []
@@ -7877,7 +8030,7 @@ function reviewCandidates(s, options, seed, deadline, stats, rounds, wideReplies
       while (z.turn < 23) {
         if (deadline !== undefined && performance.now() >= deadline) break
         const near = z.turn - s.turn < depth
-        const cached = near && cache.get(z)
+        const cached = near && wideCache.get(z)
         if (cached) {
           z = cached
           hits++
@@ -7888,13 +8041,19 @@ function reviewCandidates(s, options, seed, deadline, stats, rounds, wideReplies
         const shared = draws[next.turn] ??= []
         let i = 0
         const sampled = sampleReveals(next, () => (shared[i++] ??= random()))
-        // Use the live player's beam for nearby decisions on either seat.
-        // Distant decisions only need the fast rollout policy.
-        const reply = turnPlans(next, near ? expertWidth(next.turn) : 12, 1)[0]
-        if (!reply) break
-        if (near) wide++
-        if (near && !sampled && next.turn < 23) cache.set(z, reply.s)
-        z = reply.s
+        const key = near ? null : JSON.stringify(next)
+        let response = replies.get(key)
+        if (response) cacheHits++
+        else {
+          const reply = turnPlans(next, near ? expertWidth(next.turn) : 12, 1)[0]
+          if (!reply) break
+          response = reply.s
+          if (near) {
+            wide++
+            if (!sampled && next.turn < 23) wideCache.set(z, response)
+          } else if (replies.size < 1024) replies.set(key, response)
+        }
+        z = response
         turns++
       }
       if (z.turn !== 23) break
@@ -7920,6 +8079,16 @@ function reviewCandidates(s, options, seed, deadline, stats, rounds, wideReplies
     }
     if (depth) wideRounds++
     completed++
+    // Without a single draw, repeating a fixed policy gives the same
+    // margins. Stop a timed search once further repeats cannot change
+    // the winner. A small challenger lead may still cross the threshold.
+    if (rounds === Infinity && !wideReplies && !reviewVariant && !draws.some(row => row.length)) {
+      const lead = Math.max(...scores) - scores[0]
+      if (!lead || lead > prior * Math.sqrt(completed)) {
+        if (stats) stats.fixed = true
+        break
+      }
+    }
     if (reviewVariant === 'refine' && !draws.some(row => row.length)) {
       if (refine) {
         fixed = true
@@ -7941,14 +8110,14 @@ function reviewCandidates(s, options, seed, deadline, stats, rounds, wideReplies
   const change = lead > threshold
   if (stats && reviewVariant === 'refine') Object.assign(stats, { refine, fixed })
   if (stats && paired) stats.marginChange = lead > prior * Math.sqrt(completed)
-  if (stats) Object.assign(stats, { completed, turns, changed: change, wide, hits, wideRounds })
+  if (stats) Object.assign(stats, { completed, turns, changed: change, wide, hits, wideRounds, cacheHits })
   if (stats?.reviewRanks) stats.selectedRank = stats.reviewRanks[change ? best : 0]
   return options[change ? best : 0].plan.path
 }
 
 // UCT operates on complete turns. A move may expose several unknown cards,
 // so keep a small set of sampled public positions under that move.
-function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRounds, wideReplies, winRate, distinctReview, reviewVariant }) {
+function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRounds, wideReplies, winRate, distinctReview, reviewVariant, finalReply, reviewFinalThree, reviewLinked, deepen, timeMs }) {
   // Local, repeatable simulations keep H and the computer in agreement.
   const seed = s.actions.reduce((x, id) => x * 7 + Number(id.slice(1)), s.turn + 1)
   const random = randomStream(seed)
@@ -8023,7 +8192,7 @@ function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRo
     // and the trade-off between own points and denial need no sign flips.
     // v0.6 extends a revisited frontier by another pair of turns. A rollout
     // cannot extend itself. Stop at the actual game boundary in all versions.
-    const extend = version >= 6 && depth === 1 && !rollout && n.visits > 0
+    const extend = !deepen && version >= 6 && depth === 1 && !rollout && n.visits > 0
     const descend = (depth > 1 || extend) && n.s.turn < 23
     const gains = descend ? visit(successor(move), extend ? 2 : depth - 1, rollout || move.visits === 0) : [0, 0]
     let reward
@@ -8062,9 +8231,15 @@ function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRo
   const root = node(s, turns)
   expand(root)
   const depth = Math.min(horizon, 24 - s.turn)
-  for (let i = 0; i < simulations; i++) {
-    if (deadline !== undefined && performance.now() >= deadline) break
-    visit(root, depth)
+  if (deepen) {
+    const best = deepen({ root, visit, depth, simulations, deadline, timeMs, stats, reviewPrefix })
+    root.moves = best.moves
+    root.visits = best.visits
+  } else {
+    for (let i = 0; i < simulations; i++) {
+      if (deadline !== undefined && performance.now() >= deadline) break
+      visit(root, depth)
+    }
   }
   if (stats) Object.assign(stats, { visits: root.visits, nodes, rootMoves: root.moves.length, maxOutcomes, maxDepth })
   root.moves.sort((a, b) => b.visits - a.visits || b.sum - a.sum)
@@ -8072,6 +8247,11 @@ function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRo
   stats?.onCandidates?.(root.moves.slice(0, 3).map(m => m.plan.path))
   if (reviewRounds) {
     const options = distinctReview ? distinctCandidates(s, root.moves, stats) : root.moves.slice(0, 3)
+    if (reviewLinked && s.turn < terminalTurn)
+      return reviewLinked({ s, options, seed, deadline, stats, rounds: reviewRounds, sampleReveals, randomStream, turnPlans, reviewPrefix, plan, reviewCandidates })
+    if (reviewFinalThree && s.turn === 21)
+      return reviewFinalThree({ s, options, seed, deadline, stats, rounds: reviewRounds, sampleReveals, randomStream, turnPlans, reviewPrefix, plan })
+    if (finalReply && s.turn === 22) return reviewFinalReply(options, seed, deadline, stats, reviewRounds)
     return reviewCandidates(s, options, seed, deadline, stats, reviewRounds, wideReplies, winRate, reviewVariant)
   }
   return root.moves[0].plan.path
@@ -8081,7 +8261,7 @@ function searchTurns(s, turns, { simulations, deadline, stats, version, reviewRo
 // even if the previous sequence of choices is still legal.
 const revealed = revealsNewInformation
 
-function plan(state, level = 2, { timeMs, simulations, stats, version = 3, reviewRounds = 0, wideReplies = 0, winRate = false, distinctReview = false, reviewVariant, policy = false } = {}) {
+function plan(state, level = 2, { timeMs, simulations, stats, version = 3, reviewRounds = 0, wideReplies = 0, winRate = false, distinctReview = false, reviewVariant, policy = false, finalReply = false, defensive = false, reviewFinalThree, reviewLinked, deepen } = {}) {
   if (!Number.isInteger(version) || !searchVersions[version]) throw RangeError('未知的搜索版本')
   if (simulations !== undefined && (!Number.isSafeInteger(simulations) || simulations < 0))
     throw RangeError('模拟次数必须为非负整数')
@@ -8091,6 +8271,12 @@ function plan(state, level = 2, { timeMs, simulations, stats, version = 3, revie
     throw RangeError('复核轮数必须为非负整数，或在给定时限时使用 timed')
   if (reviewRounds && (version !== 6 || level !== 3 || simulations !== undefined))
     throw RangeError('终局复核仅适用于默认模拟次数的 v0.6 高手')
+  if (typeof finalReply !== 'boolean' || (finalReply && (!reviewRounds || wideReplies || winRate || distinctReview || reviewVariant)))
+    throw RangeError('末手应对仅适用于原版分差复核，须用布尔值')
+  const hooks = [reviewFinalThree, reviewLinked, deepen].filter(fn => fn !== undefined)
+  if (typeof defensive !== 'boolean' || hooks.some(fn => typeof fn !== 'function') ||
+      ((defensive || hooks.length) && (!finalReply || !policy || Number(defensive) + hooks.length > 1)))
+    throw RangeError('对战实验须分别使用高级配置')
   if (policy && (level !== 3 || version !== 6 || simulations !== undefined || (timeMs && !reviewRounds) ||
       wideReplies || winRate || distinctReview || reviewVariant))
     throw RangeError('固定策略网络只用于 v0.6 原版搜索和分差复核')
@@ -8108,11 +8294,15 @@ function plan(state, level = 2, { timeMs, simulations, stats, version = 3, revie
   simulations ??= reviewRounds || deadline === undefined ? (state.turn >= terminalTurn ? 40 : 13) : Infinity
   if (stats) Object.assign(stats, {
     visits: 0, nodes: 0, rootMoves: 0, maxOutcomes: 0, maxDepth: 0, policyCalls: 0,
-    completed: 0, turns: 0, changed: false, wide: 0, hits: 0, wideRounds: 0,
+    completed: 0, turns: 0, changed: false, wide: 0, hits: 0, wideRounds: 0, cacheHits: 0,
     originalPrefixes: 0, reviewPrefixes: 0, reviewRanks: undefined, selectedRank: undefined,
-    refine: undefined, fixed: undefined, marginChange: undefined, rootVisits: undefined,
+    refine: undefined, fixed: undefined, marginChange: undefined, rootVisits: undefined, replyCounts: undefined,
   })
   const s = publicState(state)
+  if (stats && defensive) stats.equivalentSkipped = 0
+  if (stats && reviewFinalThree) stats.finalThree = undefined
+  if (stats && reviewLinked) stats.linked = undefined
+  if (stats && deepen) stats.iterative = undefined
   if (phase(s) === 'done') return []
   const ordinary = choices(s, { exchanges: false, swaps: false })
   if (phase(s) === 'start') {
@@ -8129,9 +8319,13 @@ function plan(state, level = 2, { timeMs, simulations, stats, version = 3, revie
   const limit = widen ? Math.min(width, actionCount(simulations)) : search ? (closing ? 9 : 6) : 1
   const turns = turnPlans(s, width, limit, {
     easy: level === 1, swaps: level !== 1, widen, policy: policy && s.turn < terminalTurn, stats,
+    defensive: defensive && search,
   })
   if (search && turns.length > 1)
-    return searchTurns(s, turns, { simulations, deadline, stats, version, reviewRounds, wideReplies, winRate, distinctReview, reviewVariant })
+    return searchTurns(s, turns, {
+      simulations, deadline, stats, version, reviewRounds, wideReplies, winRate, distinctReview, reviewVariant,
+      finalReply, reviewFinalThree, reviewLinked, deepen: s.turn < terminalTurn ? deepen : undefined, timeMs,
+    })
   if (turns.length) return turns[0].path
   const fallback = ordinary.find((m) => m.id.startsWith('well:')) || ordinary.find((m) => m.id === 'back') || ordinary[0]
   return fallback ? [fallback.id] : []

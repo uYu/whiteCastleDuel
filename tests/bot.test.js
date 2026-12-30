@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { actor, branch, choices, create, phase, play, publicState, result, score, simulate } from '../web/engine.js'
-import { plan, revealed, value, searchVersions } from '../web/bot.js'
+import { gameDifficulties, plan, revealed, value, searchVersions } from '../web/bot.js'
 
 function opening(seed) {
   let s = create({ seed, first: 0, promo: true })
@@ -444,6 +444,9 @@ test('终局复核要求有界预算，避免误用到其它策略', () => {
   assert.throws(() => plan(s, 3, { version: 6, distinctReview: true }), RangeError)
   assert.throws(() => plan(s, 3, { version: 6, reviewRounds: 1, distinctReview: 1 }), RangeError)
   assert.throws(() => plan(s, 3, { version: 6, reviewVariant: 'paired' }), RangeError)
+  assert.throws(() => plan(s, 3, { version: 6, finalReply: true }), RangeError)
+  assert.throws(() => plan(s, 3, { version: 6, reviewRounds: 1, finalReply: 1 }), RangeError)
+  assert.throws(() => plan(s, 3, { version: 6, reviewRounds: 1, finalReply: true, winRate: true }), RangeError)
   for (const extra of [{ reviewVariant: 'unknown' }, { winRate: true }, { wideReplies: 2 }, { distinctReview: true }])
     assert.throws(() => plan(s, 3, { version: 6, reviewRounds: 1, reviewVariant: 'refine', ...extra }), RangeError)
 })
@@ -535,6 +538,99 @@ test('归程倒数第二手放弃一分，抢走能让对手双升级的灯位',
     assert.equal(stats.maxDepth, 2)
     assert.equal(search[0], 'collect:0')
     assert.equal(result(finish(search)).winner, 0)
+  }
+})
+
+function closingPosition(seed, turn = 22) {
+  let s = opening(seed)
+  while (s.turn < turn) s = plan(s, 2).reduce(play, s)
+  return s
+}
+
+test('高级限时复核在无补牌且首选已确定时提前结束，固定轮数仍可重放', t => {
+  const s = closingPosition(11, 21)
+  const stats = {}
+  const options = { ...gameDifficulties[3].search, stats }
+  const fixed = plan(s, 3, { ...options, timeMs: undefined, reviewRounds: 4 })
+  assert.equal(stats.completed, 4)
+  assert.ok(stats.cacheHits >= 18)
+  let ticks = 100
+  t.mock.method(performance, 'now', () => ticks-- > 0 ? 0 : options.timeMs + 1)
+  assert.deepEqual(plan(s, 3, options), fixed)
+  assert.equal(stats.fixed, true)
+  assert.equal(stats.completed, 1)
+  assert.equal(stats.turns, 6)
+  assert.ok(stats.cacheHits < stats.turns)
+  assert.ok(ticks > 0)
+})
+
+test('高级倒数第二手逐一复核可能翻出的牌，优先选稳胜路线', () => {
+  const s = closingPosition(22)
+  const saved = structuredClone(s)
+  const options = { ...gameDifficulties[3].search, reviewRounds: 32, timeMs: undefined }
+  let paths
+  const batches = []
+  const stats = { onCandidates: ps => { paths = ps }, onRound: b => batches.push(b) }
+  const path = plan(s, 3, { ...options, stats })
+  assert.equal(stats.visits, 40)
+  assert.equal(stats.policyCalls, 0)
+  assert.equal(stats.fixed, true)
+  assert.equal(stats.completed, 16)
+  assert.deepEqual(stats.replyCounts, [16, 16, 1])
+  assert.equal(stats.turns, 33)
+  assert.deepEqual(path, paths[2])
+  assert.equal(path.at(-2), 'skip')
+  // Check every possible replacement against the actual last player's plan.
+  const hidden = s.decks.flatMap(pile => pile.slice(1))
+  const next = paths[1].reduce(play, publicState(s))
+  const reference = hidden.map(id => {
+    const view = structuredClone(next)
+    view.decks[0][0] = id
+    const reply = plan(view, 3).slice(0, -1).reduce(play, view)
+    return value(view, s.p) - value(reply)
+  })
+  assert.deepEqual(batches.map(b => b[1]).sort(), reference.sort())
+  assert.equal(reference.filter(x => x > 0).length, 15)
+  assert.ok(batches.every(b => b[2] > 0))
+  assert.ok(batches.reduce((sum, b) => sum + b[1] - b[2], 0) > 0)
+  const old = plan(s, 3, { ...options, finalReply: false })
+  assert.deepEqual(old, paths[1])
+  const finish = moves => {
+    const last = moves.reduce(play, s)
+    return result(plan(last, 3).reduce(play, last)).winner
+  }
+  assert.equal(finish(old), 1 - s.p)
+  assert.equal(finish(path), s.p)
+  assert.deepEqual(plan(publicState(s), 3, options), path)
+  const swapped = { ...s, p: 1 - s.p, first: 1 - s.first, ps: [...s.ps].reverse(), log: [] }
+  assert.deepEqual(plan(swapped, 3, options), path)
+  assert.deepEqual(s, saved)
+})
+
+test('末手应对只采纳完整轮次，确定局面一次算完，多种补牌受预算限制', t => {
+  const s = closingPosition(2)
+  const stats = {}
+  const opts = { version: 6, finalReply: true, stats }
+  const tree = plan(s, 3, { version: 6 })
+  const one = plan(s, 3, { ...opts, reviewRounds: 1 })
+  assert.equal(stats.fixed, false)
+  const visits = stats.visits
+  plan(s, 3, { ...opts, reviewRounds: 3 })
+  assert.deepEqual(stats.replyCounts, [1, 3, 3])
+  assert.equal(stats.turns, 7)
+  const known = closingPosition(1)
+  plan(known, 3, { ...opts, reviewRounds: 64 })
+  assert.equal(stats.completed, 1)
+  assert.equal(stats.fixed, true)
+  assert.deepEqual(stats.replyCounts, [1, 1, 1])
+  let ticks
+  t.mock.method(performance, 'now', () => ticks-- > 0 ? 0 : 101)
+  for (const completed of [0, 1]) {
+    ticks = 1 + visits + completed * 3 + 1
+    const path = plan(s, 3, { ...opts, reviewRounds: 'timed', timeMs: 100 })
+    assert.equal(stats.completed, completed)
+    assert.equal(stats.turns, completed * 3 + 1)
+    assert.deepEqual(path, completed ? one : tree)
   }
 })
 
